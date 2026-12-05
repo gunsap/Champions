@@ -17,7 +17,7 @@ export function cleanMobile(v: string) {
 }
 
 const HEADERS: [keyof ImportRow, RegExp][] = [
-  ["memberCode", /^(member\s*(id|code)|id|code)$/i],
+  ["memberCode", /^(member[\s_-]*(id|code)|id|code)$/i],
   ["fullName", /name/i],
   ["mobile", /(mobile|phone|contact\s*no|whatsapp)/i],
   ["category", /(category|classification|business\s*type)/i],
@@ -126,7 +126,11 @@ export async function commitRows(rows: ImportRow[], initialPassword: string, opt
     const [mem] = await db.select({ userId: schema.members.userId }).from(schema.members).where(eq(schema.members.id, memberId));
     if (!mem.userId && /^\d{10}$/.test(r.mobile)) {
       const taken = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.mobile, r.mobile)).limit(1);
-      if (!taken[0]) {
+      const linked = taken[0] ? await db.select({ id: schema.members.id }).from(schema.members).where(eq(schema.members.userId, taken[0].id)).limit(1) : [];
+      if (taken[0] && !linked[0]) {
+        // a login created before its member record (the first admin): link it
+        await db.update(schema.members).set({ userId: taken[0].id }).where(eq(schema.members.id, memberId));
+      } else if (!taken[0]) {
         const role = opts.roles?.[r.mobile] ?? (r.chapterRole ? "leadership" : "member");
         const [u] = await db.insert(schema.users).values({ mobile: r.mobile, passwordHash: hash, role, mustChangePassword: true }).returning({ id: schema.users.id });
         await db.update(schema.members).set({ userId: u.id }).where(eq(schema.members.id, memberId));

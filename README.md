@@ -23,7 +23,8 @@ npm run dev
 Member data (the roster CSV and photos) is kept out of this repo on purpose.
 
 ## Deploy (Supabase + Vercel)
-1. Supabase: create a project in the Mumbai region. Copy the **Transaction pooler** connection string (Project Settings → Database).
-2. Run `DATABASE_URL=<that string> npm run db:migrate`, then the seed command above once.
-3. Vercel: import this GitHub repo, add env vars `DATABASE_URL` and `INITIAL_PASSWORD`, deploy.
+1. Supabase: create a project in the Mumbai region. Copy the **Session pooler** connection string (Connect → Session pooler) and put your database password into it.
+2. Vercel: Add New → Project → import this repo. Before deploying, add Environment Variables `DATABASE_URL`, `INITIAL_PASSWORD` and `ADMIN_MOBILE`, then Deploy.
+   Every build runs `scripts/migrate.ts`: it applies migrations and, on an empty database, creates the first admin login.
+3. Sign in as the admin, set a password, then use Admin → Bulk import (members file) and Admin → Photo mapping (photos named CNC-###.jpg).
 4. On a phone, open the site and use "Add to Home Screen".
