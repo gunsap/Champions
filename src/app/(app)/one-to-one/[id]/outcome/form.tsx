@@ -27,7 +27,7 @@ export function OutcomeForm({ id, v, otherName }: { id: number; v: V; otherName:
     return n;
   });
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} autoComplete="off" className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <section className="card p-2">
         <p className="px-2 pb-1 pt-1 text-xs font-semibold text-mute">Tap all that apply</p>

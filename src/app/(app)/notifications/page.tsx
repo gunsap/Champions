@@ -6,7 +6,7 @@ import { markAllReadAction } from "@/app/actions/matches";
 import { Icon, type IconName } from "@/components/icons";
 
 const ICON: Record<string, IconName> = { match_new: "match", match_interest: "spark", request_can_help: "hand", request_intro: "send", request_accepted: "check", request_declined: "x",
-  o2o_request: "cal", o2o_confirmed: "check", o2o_declined: "x", o2o_proposed: "cal", o2o_cancelled: "x", o2o_reminder: "bell", o2o_outcome: "edit", lead_created: "brief" };
+  o2o_request: "cal", o2o_confirmed: "check", o2o_declined: "x", o2o_proposed: "cal", o2o_cancelled: "x", o2o_reminder: "bell", o2o_outcome: "edit", lead_created: "brief", lead_update: "brief", follow_up_due: "cal" };
 
 function ago(d: Date) {
   const s = (Date.now() - d.getTime()) / 1000;

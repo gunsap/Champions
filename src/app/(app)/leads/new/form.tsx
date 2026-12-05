@@ -14,7 +14,7 @@ export function LeadForm({ meetingId, matchId, other, members, defaults, industr
   const err = (k: string) => fe[k] && <p className="mt-1 text-xs font-semibold text-brand">{fe[k]}</p>;
   const first = other?.name.split(" ")[0];
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} autoComplete="off" className="space-y-3">
       {meetingId && <input type="hidden" name="meetingId" value={meetingId} />}
       {matchId && <input type="hidden" name="matchId" value={matchId} />}
       <datalist id="dl-ind">{industries.map((x) => <option key={x} value={x} />)}</datalist>

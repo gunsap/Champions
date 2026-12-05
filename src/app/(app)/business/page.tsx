@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { Icon, type IconName } from "@/components/icons";
 import { slotCounts } from "@/lib/gives-asks";
+import { followUpCounts } from "@/lib/leads";
 
 function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; title: string; sub: string; soon?: string }) {
   const inner = (
@@ -18,6 +19,7 @@ function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; 
 export default async function Business() {
   const user = await requireUser();
   const slots = user.memberId ? await slotCounts(user.memberId) : null;
+  const fus = user.memberId ? await followUpCounts(user.memberId) : null;
   return (
     <div className="space-y-3">
       <h1 className="font-display text-[26px] font-extrabold">My Business</h1>
@@ -27,7 +29,8 @@ export default async function Business() {
         {user.memberId && <Row href="/business/gives" icon="hand" title="My Gives" sub={`${slots?.gives.active ?? 0} of 5 active · what you can offer`} />}
         {user.memberId && <Row href="/business/asks" icon="search" title="My Asks" sub={`${slots?.asks.active ?? 0} of 5 active · introductions you want`} />}
         {user.memberId && <Row href="/matches/requests" icon="link" title="Connection requests" sub="“I can help” offers and introduction requests" />}
-        {user.memberId && <Row href="/business/leads" icon="brief" title="My opportunities" sub="Business from matches, one-to-ones and referrals" />}
+        {user.memberId && <Row href="/leads" icon="brief" title="My leads" sub="Pipeline from referral to customer" />}
+        {user.memberId && <Row href="/follow-ups" icon="cal" title="My follow-ups" sub={fus ? `${fus.overdue} overdue · ${fus.today} today` : ""} />}
         {user.memberId && <Row href="/one-to-one?tab=history" icon="cal" title="My one-to-one history" sub="Past meetings and their outcomes" />}
       </section>
       {user.role === "admin" && (

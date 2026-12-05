@@ -241,6 +241,7 @@ export const meetingOutcomes = pgTable("meeting_outcomes", {
   notes: text("notes"),
   nextAction: text("next_action"),
   nextFollowUp: date("next_follow_up"),
+  followUpDoneAt: timestamp("follow_up_done_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("outcome_meeting_member_idx").on(t.oneToOneId, t.memberId)]);
@@ -271,6 +272,7 @@ export const leads = pgTable("leads", {
   followUpDate: date("follow_up_date"),
   remarks: text("remarks"),
   stage: leadStageEnum("stage").notNull().default("generated"),
+  furthestStage: integer("furthest_stage").notNull().default(0), // 0 generated … 4 proposal, 5 won; used for honest funnels
   closedAt: date("closed_at"),
   actualValue: bigint("actual_value", { mode: "number" }),
   closeReason: text("close_reason"),
@@ -281,3 +283,30 @@ export const leads = pgTable("leads", {
   index("leads_referrer_idx").on(t.referringMemberId, t.stage),
   index("leads_o2o_idx").on(t.oneToOneId),
 ]);
+
+/* ---------- Phase 4: lead activities and follow-ups ---------- */
+
+export const activityKindEnum = pgEnum("activity_kind", ["created", "note", "call", "meeting", "email", "whatsapp", "stage", "follow_up_done", "edited"]);
+
+export const leadActivities = pgTable("lead_activities", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+  memberId: integer("member_id").references(() => members.id, { onDelete: "set null" }),
+  kind: activityKindEnum("kind").notNull(),
+  body: text("body"),
+  fromStage: leadStageEnum("from_stage"),
+  toStage: leadStageEnum("to_stage"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("activities_lead_idx").on(t.leadId, t.createdAt)]);
+
+export const followUps = pgTable("follow_ups", {
+  id: serial("id").primaryKey(),
+  leadId: integer("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+  memberId: integer("member_id").notNull().references(() => members.id, { onDelete: "cascade" }), // who does it
+  dueDate: date("due_date").notNull(),
+  action: text("action").notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  doneNote: text("done_note"),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("follow_ups_member_idx").on(t.memberId, t.doneAt, t.dueDate), index("follow_ups_lead_idx").on(t.leadId)]);

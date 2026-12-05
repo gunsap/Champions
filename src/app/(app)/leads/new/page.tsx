@@ -13,7 +13,7 @@ export default async function NewLead({ searchParams }: { searchParams: Promise<
   const me = user.memberId;
   if (!me) return <div className="card p-6 text-sm text-mute">Your login is not linked to a member profile yet.</div>;
   const sp = await searchParams;
-  let other: { id: number; name: string } | undefined, back = "/business/leads", from = "";
+  let other: { id: number; name: string } | undefined, back = "/leads", from = "";
   const defaults: { title?: string; description?: string; nextAction?: string; followUpDate?: string } = {};
   let meetingId: number | undefined, matchId: number | undefined;
   if (sp.meeting) {

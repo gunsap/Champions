@@ -11,6 +11,9 @@ import { getThresholds } from "@/lib/settings";
 import { MatchCard } from "@/components/match-ui";
 import { upcoming, awaitingMe, needsWrapUp } from "@/lib/one-to-ones";
 import { MeetingCard } from "@/components/meeting-card";
+import { myFollowUps, myLeads } from "@/lib/leads";
+import { LeadCard } from "@/components/lead-card";
+import { istDay } from "@/lib/time";
 
 export default async function Home() {
   const user = await requireUser();
@@ -31,6 +34,9 @@ export default async function Home() {
     : [[], 0, 0, null];
   const [meetNext, meetAsk, meetWrap] = me ? await Promise.all([upcoming(me.id), awaitingMe(me.id), needsWrapUp(me.id)]) : [[], [], []];
   const nextMeeting = meetNext.find((x) => x.startsAt.getTime() > Date.now());
+  const [fuItems, recentLeads] = me ? await Promise.all([myFollowUps(me.id), myLeads(me.id)]) : [[], []];
+  const todayStr = istDay(new Date());
+  const dueNow = fuItems.filter((i) => i.due <= todayStr);
   const [chapter] = await db.select({
     gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
     asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
@@ -70,6 +76,20 @@ export default async function Home() {
         </Link>
       )}
 
+      {dueNow.length > 0 && (
+        <section className="card p-4">
+          <div className="flex items-center justify-between"><h2 className="font-display text-[15px] font-bold">Today&apos;s follow-ups</h2><Link href="/follow-ups" className="text-sm font-bold text-brand">All</Link></div>
+          <ul className="mt-2 divide-y divide-line">
+            {dueNow.slice(0, 4).map((i) => (
+              <li key={i.key}><Link href={i.href} className="flex items-center gap-3 py-2.5">
+                <span className={`chip w-[4.6rem] flex-none justify-center ${i.due < todayStr ? "bg-brand text-white" : "bg-warn-soft text-warn"}`}>{i.due < todayStr ? "Overdue" : "Today"}</span>
+                <span className="min-w-0"><span className="block truncate text-sm font-bold">{i.action}</span><span className="block truncate text-xs text-mute">{i.title}</span></span>
+              </Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {(meetAsk.length > 0 || meetWrap.length > 0 || nextMeeting) && (
         <section className="space-y-2">
           <div className="flex items-center justify-between"><h2 className="font-display text-[17px] font-extrabold">One-to-ones</h2><Link href="/one-to-one" className="text-sm font-bold text-brand">Calendar</Link></div>
@@ -105,6 +125,13 @@ export default async function Home() {
         </section>
       )}
 
+      {recentLeads.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between"><h2 className="font-display text-[17px] font-extrabold">Recent opportunities</h2><Link href="/leads" className="text-sm font-bold text-brand">Pipeline</Link></div>
+          <div className="grid grid-cols-2 gap-2">{recentLeads.slice(0, 2).map((r) => <LeadCard key={r.lead.id} r={r} me={me!.id} compact />)}</div>
+        </section>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.members}</div><div className="text-xs text-mute">Active members</div></Link>
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.categories}</div><div className="text-xs text-mute">Business categories</div></Link>
@@ -130,7 +157,7 @@ export default async function Home() {
       <section className="card p-4">
         <h2 className="font-display text-[15px] font-bold">Coming to the app</h2>
         <ul className="mt-2 space-y-2 text-sm">
-          {[["Leads, follow-ups and your pipeline", "Phase 4"], ["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
+          {[["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
             <li key={t} className="flex items-start justify-between gap-3"><span>{t}</span><span className="chip flex-none bg-canvas text-mute">{p}</span></li>
           ))}
         </ul>

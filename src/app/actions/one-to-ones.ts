@@ -231,6 +231,8 @@ export async function createLeadAction(_: O2OState, form: FormData): Promise<O2O
     expectedClosure: v.expectedClosure, followUpDate: v.followUpDate,
     ownerMemberId: owner, referringMemberId: referrer, createdByMemberId: me, source, giveId, askId, matchId, oneToOneId,
   }).returning({ id: schema.leads.id });
+  await db.insert(schema.leadActivities).values({ leadId: row.id, memberId: me, kind: "created", body: v.description });
+  if (v.followUpDate) await db.insert(schema.followUps).values({ leadId: row.id, memberId: owner, dueDate: v.followUpDate, action: v.nextAction ?? "Follow up" });
   await advanceMatch(matchId, "opportunity_created");
   if (other) await notify(other, "lead_created", `${await nameOf(me)} created an opportunity with you`, `${v.title} · ${v.customerName}`, `/leads/${row.id}`);
   await audit(user.id, "lead_created", "lead", row.id, { source, oneToOneId, matchId });

@@ -1,6 +1,6 @@
 # Champions Connect
 
-Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory, profiles, Gives, Asks, Smart Matches, one-to-ones and opportunities now; the lead pipeline and dashboards in later phases.
+Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory, profiles, Gives, Asks, Smart Matches, one-to-ones, the lead pipeline and follow-ups now; dashboards, weekly meetings and success stories next.
 
 **Stack:** Next.js 15 (App Router, TypeScript, Tailwind 4) · Postgres via Drizzle ORM (Supabase in production) · hosted on Vercel.
 
@@ -28,6 +28,14 @@ Mobile-first web app (installable PWA) for BNI Chennai North Champions: member d
 - Outcomes recorded by each member separately (structured flags, rating, notes, next action, follow-up date). Ticking "Business opportunity identified" goes straight to creating an opportunity, prefilled from the outcome.
 - Opportunities are stored as leads from the start (`leads` table: who receives the business, who referred it, source, linked match, Give, Ask and one-to-one, value, probability, dates). Visible to those two members, the creator, the head table and the admin. My opportunities lists business for me and referrals I gave.
 - Linked Smart Matches move forward automatically: one-to-one scheduled, completed, opportunity created.
+
+## Phase 4
+- Pipeline board: one swipeable column per stage (Lead generated, Contacted, Qualified, Meeting, Negotiation, Won, Lost) with counts and values; views for business for me, referrals I gave, and (head table/admin) the whole chapter; search.
+- Lead page: tap a stage or "Move to next" to progress, Mark won / Mark lost capturing closure date, actual value, reason and remarks; tap any stage to reopen. Leads never disappear.
+- Activity timeline: notes, calls, meetings, WhatsApp, email, stage changes, follow-ups done and edits, each with who and when.
+- Follow-ups per lead (add, mark done); the lead's next action and follow-up date always mirror its earliest open follow-up. Follow-up centre lists overdue, today, the next 7 days and later, including follow-up dates from one-to-one outcomes. A due follow-up sends one in-app reminder.
+- Conversion tracking: open pipeline, weighted value, won value (actual value when given), win rate, unique customers, and a lead-to-customer funnel that counts each lead once at the furthest stage it reached.
+- Visibility unchanged: the two members and the creator can work a lead, the head table can read every lead, the admin can correct any lead.
 
 ## Run locally
 ```bash

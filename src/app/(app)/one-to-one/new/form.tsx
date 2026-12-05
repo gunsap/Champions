@@ -14,7 +14,7 @@ export function RequestForm({ members, withId, matchId, defaultDate, today, quic
   const fe = state?.fieldErrors ?? {};
   const err = (k: string) => fe[k] && <p className="mt-1 text-xs font-semibold text-brand">{fe[k]}</p>;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} autoComplete="off" className="space-y-3">
       {matchId && <input type="hidden" name="matchId" value={matchId} />}
       <section className="card space-y-4 p-4">
         <div>
