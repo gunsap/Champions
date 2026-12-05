@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# member data stays out of git
+/data
+*.csv
+.env*
+!.env.example

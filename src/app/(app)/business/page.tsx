@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { logoutAction } from "@/app/actions/auth";
+import { Icon, type IconName } from "@/components/icons";
+
+function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; title: string; sub: string; soon?: string }) {
+  const inner = (
+    <>
+      <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-canvas text-navy"><Icon name={icon} size={20} /></span>
+      <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{title}</span><span className="block text-xs text-mute">{sub}</span></span>
+      {soon ? <span className="chip bg-canvas text-mute">{soon}</span> : <Icon name="chev" size={18} className="text-mute" />}
+    </>
+  );
+  return href && !soon ? <Link href={href} className="flex items-center gap-3 p-3.5">{inner}</Link> : <div className="flex items-center gap-3 p-3.5 opacity-70">{inner}</div>;
+}
+
+export default async function Business() {
+  const user = await requireUser();
+  return (
+    <div className="space-y-3">
+      <h1 className="font-display text-[26px] font-extrabold">My Business</h1>
+      <section className="card divide-y divide-line">
+        {user.memberId && <Row href={`/members/${user.memberId}`} icon="users" title="My profile" sub="How other members see you" />}
+        {user.memberId && <Row href="/business/profile" icon="edit" title="Edit my profile" sub="Photo, description, contact and visibility" />}
+        <Row icon="check" title="My Gives" sub="Up to five things you can offer" soon="Phase 2" />
+        <Row icon="search" title="My Asks" sub="Up to five introductions you want" soon="Phase 2" />
+        <Row icon="brief" title="My leads and follow-ups" sub="Pipeline from referral to customer" soon="Phase 4" />
+      </section>
+      {user.role === "admin" && (
+        <section className="card divide-y divide-line">
+          <div className="px-3.5 pt-3 text-xs font-bold text-brand">Chapter admin</div>
+          <Row href="/admin" icon="shield" title="Admin dashboard" sub="Roster health and records to review" />
+          <Row href="/admin/import" icon="upload" title="Bulk member import" sub="Excel or CSV with preview and checks" />
+          <Row href="/admin/photos" icon="image" title="Photo mapping" sub="Upload photos and match them to members" />
+          <Row href="/admin/users" icon="key" title="Users and logins" sub="Roles, password resets, access" />
+        </section>
+      )}
+      <section className="card divide-y divide-line">
+        <Row href="/change-password" icon="key" title="Change password" sub="Set a new password" />
+        <form action={logoutAction}><button className="flex w-full items-center gap-3 p-3.5 text-left">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon name="logout" size={20} /></span>
+          <span className="text-[15px] font-bold text-brand">Sign out</span></button></form>
+      </section>
+    </div>
+  );
+}

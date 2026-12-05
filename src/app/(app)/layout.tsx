@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
+import { db, schema } from "@/db";
+import { BottomNav } from "@/components/bottom-nav";
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icons";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const me = user.memberId
+    ? (await db.select({ id: schema.members.id, fullName: schema.members.fullName, v: schema.members.photoUpdatedAt })
+        .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1))[0]
+    : null;
+  return (
+    <div className="min-h-dvh pb-24">
+      <header className="safe-top sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand font-display text-[13px] font-extrabold text-white">CN</span>
+            <span className="leading-tight">
+              <span className="block font-display text-base font-extrabold">Champions</span>
+              <span className="block text-[11px] text-mute">BNI Chennai North</span>
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink" title="Notifications arrive in phase 5" aria-label="Notifications">
+              <Icon name="bell" size={20} />
+            </span>
+            <Link href="/business" aria-label="My profile and settings">
+              {me ? <Avatar memberId={me.id} name={me.fullName} hasPhoto={!!me.v} version={me.v?.getTime()} size={40} /> :
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy text-white"><Icon name="shield" size={20} /></span>}
+            </Link>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-xl px-4 pt-4">{children}</main>
+      <BottomNav />
+    </div>
+  );
+}

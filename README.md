@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Champions Connect
 
-## Getting Started
+Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory and profiles now; Gives, Asks, Smart Matches, one-to-ones, leads and dashboards in later phases.
 
-First, run the development server:
+**Stack:** Next.js 15 (App Router, TypeScript, Tailwind 4) · Postgres via Drizzle ORM (Supabase in production) · hosted on Vercel.
 
+## Phase 1 (this version)
+- Login with mobile number and password; everyone starts with the chapter's starting password and must set their own on first sign-in. Passwords are bcrypt-hashed, sessions are httpOnly cookies, 5 wrong tries lock a login for 15 minutes.
+- Roles: `admin`, `leadership` (head table), `member`.
+- Member directory with search and category filter, member profiles, edit-my-profile with photo and contact visibility.
+- Admin: dashboard of records to review, bulk import from .xlsx/.csv with preview and inline fixes, photo upload and mapping, add member, users and logins (roles, reset password, disable, create login).
+- Photos are stored in the database and served only to signed-in users.
+- Audit log of logins, profile edits, imports, role changes and resets.
+
+## Run locally
 ```bash
+cp .env.example .env.local      # fill in DATABASE_URL, INITIAL_PASSWORD, ADMIN_MOBILE
+npm install
+npm run db:migrate              # creates tables from ./drizzle
+npm run seed:roster -- /path/to/members.csv /path/to/photos   # optional: load the roster
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+Member data (the roster CSV and photos) is kept out of this repo on purpose.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy (Supabase + Vercel)
+1. Supabase: create a project in the Mumbai region. Copy the **Transaction pooler** connection string (Project Settings → Database).
+2. Run `DATABASE_URL=<that string> npm run db:migrate`, then the seed command above once.
+3. Vercel: import this GitHub repo, add env vars `DATABASE_URL` and `INITIAL_PASSWORD`, deploy.
+4. On a phone, open the site and use "Add to Home Screen".
