@@ -11,12 +11,15 @@ import { runFollowUpReminders } from "@/lib/leads";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const me = user.memberId
-    ? (await db.select({ id: schema.members.id, fullName: schema.members.fullName, v: schema.members.photoUpdatedAt })
-        .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1))[0]
-    : null;
-  if (user.memberId) { await runDueReminders(user.memberId); await runFollowUpReminders(user.memberId); }
-  const unread = user.memberId ? await unreadNotifications(user.memberId) : 0;
+  // Run independent queries together: each round trip to the database costs time.
+  const [me, unread] = await Promise.all([
+    user.memberId
+      ? db.select({ id: schema.members.id, fullName: schema.members.fullName, v: schema.members.photoUpdatedAt })
+          .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1).then((r) => r[0] ?? null)
+      : Promise.resolve(null),
+    user.memberId ? unreadNotifications(user.memberId) : Promise.resolve(0),
+    user.memberId ? Promise.all([runDueReminders(user.memberId), runFollowUpReminders(user.memberId)]) : Promise.resolve(),
+  ]);
   return (
     <div className="min-h-dvh pb-24">
       <header className="safe-top sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">

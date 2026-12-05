@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -62,7 +63,8 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/** Cached per request, so the layout and the page share one session lookup. */
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<CurrentUser | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -91,7 +93,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     memberId: r.memberId ?? null,
     fullName: r.fullName ?? r.mobile,
   };
-}
+});
 
 /** Use in every page and action that needs a signed-in user. */
 export async function requireUser(opts: { allowPasswordChange?: boolean } = {}) {
