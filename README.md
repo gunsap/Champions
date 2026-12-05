@@ -37,6 +37,16 @@ Mobile-first web app (installable PWA) for BNI Chennai North Champions: member d
 - Conversion tracking: open pipeline, weighted value, won value (actual value when given), win rate, unique customers, and a lead-to-customer funnel that counts each lead once at the furthest stage it reached.
 - Visibility unchanged: the two members and the creator can work a lead, the head table can read every lead, the admin can correct any lead.
 
+## Phase 5
+
+- **My Dashboard** (`/dashboard`): 14 tiles (Gives, Asks, matches, 1-2-1s, leads by stage, pipeline and won value, follow-ups), lead-to-customer funnel, status distribution, monthly leads and won business, match and 1-2-1 conversion. Filters: week, month, quarter, financial year (Apr–Mar), custom range.
+- **Chapter Dashboard** (`/dashboard/chapter`, head table and admin only): chapter totals, funnel (each lead counted once at its furthest stage; unique won customers shown separately), charts, member leaderboard and an individual-member filter.
+- **Engagement score** (`/dashboard/engagement`): out of 100 from the last 90 days of profile, Gives/Asks, match responses, 1-2-1s, follow-ups, referrals and stories. It never counts rupees.
+- **Weekly meetings** (`/meetings`): date, theme, agenda, attendance (present/late/substitute/absent/medical), visitors, the week's Give/Ask updates, announcements and a participation summary.
+- **Announcements** (`/announcements`): posted by the head table, optionally pinned, expiring and pushed to every member's notifications; shown on Home.
+- **Success stories** (`/stories`): feed of referrals that became business; a won lead offers "Share as success story" with everything prefilled.
+- **Monthly recognition** (`/recognition`): Most Helpful, Most One-to-Ones, Most Successful Referrals, Highest Follow-Up Discipline, Most Active Give/Ask Contributor. Ties share an award; nobody wins with zero.
+
 ## Run locally
 ```bash
 cp .env.example .env.local      # fill in DATABASE_URL, INITIAL_PASSWORD, ADMIN_MOBILE

@@ -13,7 +13,9 @@ import { upcoming, awaitingMe, needsWrapUp } from "@/lib/one-to-ones";
 import { MeetingCard } from "@/components/meeting-card";
 import { myFollowUps, myLeads } from "@/lib/leads";
 import { LeadCard } from "@/components/lead-card";
-import { istDay } from "@/lib/time";
+import { istDay, fmtDayLabel } from "@/lib/time";
+import { activeAnnouncements } from "@/lib/chapter";
+import { engagementScores } from "@/lib/analytics";
 
 export default async function Home() {
   const user = await requireUser();
@@ -41,6 +43,12 @@ export default async function Home() {
     gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
     asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
   }).from(sql`(select 1) as one`);
+  const wm = schema.weeklyMeetings;
+  const [anns, eng, nextChapter] = await Promise.all([
+    activeAnnouncements(3),
+    me ? engagementScores(me.id).then((x) => x[0]) : Promise.resolve(undefined),
+    db.select().from(wm).where(sql`${wm.meetingDate} >= ${todayStr}`).orderBy(wm.meetingDate).limit(1).then((x) => x[0]),
+  ]);
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
@@ -66,6 +74,15 @@ export default async function Home() {
           </span>
           <Icon name="chev" size={18} className="text-mute" />
         </Link>
+      )}
+
+      {anns.length > 0 && (
+        <section className="card p-4">
+          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-display text-[15px] font-bold"><Icon name="megaphone" size={18} className="text-brand" />Announcements</h2><Link href="/announcements" className="text-sm font-bold text-brand">All</Link></div>
+          <ul className="mt-2 divide-y divide-line">{anns.map((a) => (
+            <li key={a.id}><Link href={`/announcements#a${a.id}`} className="block py-2"><span className="block text-sm font-bold">{a.title}</span>{a.body && <span className="block truncate text-xs text-mute">{a.body}</span>}</Link></li>
+          ))}</ul>
+        </section>
       )}
 
       {pending > 0 && (
@@ -132,6 +149,18 @@ export default async function Home() {
         </section>
       )}
 
+      <div className="grid grid-cols-3 gap-2">
+        <Link href={me ? "/dashboard" : "/dashboard/chapter"} className="card flex flex-col items-center p-3 text-center"><Icon name="chart" size={20} className="text-navy" /><span className="mt-1 font-display text-lg font-extrabold text-navy">{eng ? eng.total : "—"}</span><span className="text-[11px] text-mute">{eng ? "Engagement" : "Dashboard"}</span></Link>
+        <Link href="/recognition" className="card flex flex-col items-center p-3 text-center"><Icon name="star" size={20} className="text-warn" /><span className="mt-1 text-[13px] font-bold leading-tight">Awards</span><span className="text-[11px] text-mute">This month</span></Link>
+        <Link href={nextChapter ? `/meetings/${nextChapter.id}` : "/meetings"} className="card flex flex-col items-center p-3 text-center"><Icon name="users" size={20} className="text-brand" /><span className="mt-1 text-[13px] font-bold leading-tight">{nextChapter ? fmtDayLabel(nextChapter.meetingDate) : "Meetings"}</span><span className="text-[11px] text-mute">{nextChapter ? "Chapter meeting" : "Weekly"}</span></Link>
+      </div>
+
+      <Link href="/stories" className="card flex items-center gap-3 p-3.5">
+        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-good-soft text-good"><Icon name="star" size={20} /></span>
+        <span className="flex-1"><span className="block text-sm font-bold">Success stories</span><span className="block text-xs text-mute">Referrals that became business in our chapter</span></span>
+        <Icon name="chev" size={18} className="text-mute" />
+      </Link>
+
       <div className="grid grid-cols-2 gap-2">
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.members}</div><div className="text-xs text-mute">Active members</div></Link>
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.categories}</div><div className="text-xs text-mute">Business categories</div></Link>
@@ -154,14 +183,6 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="card p-4">
-        <h2 className="font-display text-[15px] font-bold">Coming to the app</h2>
-        <ul className="mt-2 space-y-2 text-sm">
-          {[["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
-            <li key={t} className="flex items-start justify-between gap-3"><span>{t}</span><span className="chip flex-none bg-canvas text-mute">{p}</span></li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

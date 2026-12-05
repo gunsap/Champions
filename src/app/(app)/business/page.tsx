@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUser, isLeadership } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { Icon, type IconName } from "@/components/icons";
 import { slotCounts } from "@/lib/gives-asks";
@@ -18,6 +18,7 @@ function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; 
 
 export default async function Business() {
   const user = await requireUser();
+  const lead = isLeadership(user);
   const slots = user.memberId ? await slotCounts(user.memberId) : null;
   const fus = user.memberId ? await followUpCounts(user.memberId) : null;
   return (
@@ -32,6 +33,16 @@ export default async function Business() {
         {user.memberId && <Row href="/leads" icon="brief" title="My leads" sub="Pipeline from referral to customer" />}
         {user.memberId && <Row href="/follow-ups" icon="cal" title="My follow-ups" sub={fus ? `${fus.overdue} overdue · ${fus.today} today` : ""} />}
         {user.memberId && <Row href="/one-to-one?tab=history" icon="cal" title="My one-to-one history" sub="Past meetings and their outcomes" />}
+      </section>
+      <section className="card divide-y divide-line">
+        <div className="px-3.5 pt-3 text-xs font-bold text-navy">Chapter</div>
+        {user.memberId && <Row href="/dashboard" icon="chart" title="My dashboard" sub="Your activity, pipeline and engagement score" />}
+        {lead && <Row href="/dashboard/chapter" icon="chart" title="Chapter dashboard" sub="Chapter totals, funnel and member leaderboard" />}
+        <Row href="/meetings" icon="users" title="Weekly meetings" sub="Agenda, attendance, visitors and weekly summary" />
+        <Row href="/stories" icon="star" title="Success stories" sub="Referrals that became business" />
+        <Row href="/announcements" icon="megaphone" title="Announcements" sub="News from the head table" />
+        <Row href="/recognition" icon="star" title="Monthly recognition" sub="This month's chapter awards" />
+        <Row href="/dashboard/engagement" icon="spark" title="Engagement scores" sub="How the score is worked out" />
       </section>
       {user.role === "admin" && (
         <section className="card divide-y divide-line">

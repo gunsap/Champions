@@ -310,3 +310,61 @@ export const followUps = pgTable("follow_ups", {
   notifiedAt: timestamp("notified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("follow_ups_member_idx").on(t.memberId, t.doneAt, t.dueDate), index("follow_ups_lead_idx").on(t.leadId)]);
+
+/* ---------- Phase 5: weekly meetings, announcements, success stories ---------- */
+
+export const attendanceEnum = pgEnum("attendance_status", ["present", "late", "substitute", "absent", "medical"]);
+
+export const weeklyMeetings = pgTable("weekly_meetings", {
+  id: serial("id").primaryKey(),
+  meetingDate: date("meeting_date").notNull().unique(),
+  theme: text("theme"),
+  agenda: text("agenda"),
+  notes: text("notes"),
+  createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const attendance = pgTable("attendance", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull().references(() => weeklyMeetings.id, { onDelete: "cascade" }),
+  memberId: integer("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  status: attendanceEnum("status").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("attendance_meeting_member_idx").on(t.meetingId, t.memberId)]);
+
+export const visitors = pgTable("visitors", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull().references(() => weeklyMeetings.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  business: text("business"),
+  mobile: text("mobile"),
+  invitedByMemberId: integer("invited_by_member_id").references(() => members.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const announcements = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  body: text("body"),
+  pinned: boolean("pinned").notNull().default(false),
+  expiresOn: date("expires_on"),
+  createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const successStories = pgTable("success_stories", {
+  id: serial("id").primaryKey(),
+  referringMemberId: integer("referring_member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  receivingMemberId: integer("receiving_member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  customer: text("customer").notNull(),
+  businessValue: bigint("business_value", { mode: "number" }),
+  storyDate: date("story_date").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+  createdByMemberId: integer("created_by_member_id").references(() => members.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("stories_date_idx").on(t.storyDate), uniqueIndex("stories_lead_idx").on(t.leadId)]);

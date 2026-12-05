@@ -37,6 +37,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     ["Estimated value", l.estimatedValue != null ? inr(l.estimatedValue) : null], ["Chance", l.probability != null ? `${l.probability}%` : null],
     ["Expected closure", l.expectedClosure ? fmtDate(l.expectedClosure) : null], ["Source", SOURCE_LABEL[l.source]], ["Remarks", l.remarks],
   ];
+  const [story] = l.stage === "won" ? await db.select({ id: schema.successStories.id }).from(schema.successStories).where(eq(schema.successStories.leadId, l.id)).limit(1) : [];
   const openFus = fus.filter((x) => !x.fu.doneAt);
 
   return (
@@ -53,6 +54,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <b>{l.stage === "won" ? `Won ${inr(l.actualValue ?? l.estimatedValue)}` : "Lost"}</b>{l.closedAt && ` on ${fmtDate(l.closedAt)}`}{l.closeReason && <span className="block text-ink">“{l.closeReason}”</span>}
           </div>
         )}
+        {l.stage === "won" && (story
+          ? <Link href={`/stories#s${story.id}`} className="btn btn-soft mt-3 w-full"><Icon name="star" size={17} />See the success story</Link>
+          : <Link href={`/stories/new?lead=${l.id}`} className="btn btn-primary mt-3 w-full"><Icon name="star" size={17} />Share as success story</Link>)}
       </section>
 
       <section className="card p-4">
