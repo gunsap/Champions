@@ -45,3 +45,6 @@ next-env.d.ts
 *.csv
 .env*
 !.env.example
+
+# local preview database
+/.localdb
