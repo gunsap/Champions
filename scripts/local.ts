@@ -5,14 +5,14 @@
  * On first run it loads data/members.csv and the photos in data/photos/.
  */
 import EmbeddedPostgres from "embedded-postgres";
-import { existsSync, readFileSync } from "fs";
+import { existsSync, readFileSync, writeFileSync } from "fs";
 import { spawn, spawnSync } from "child_process";
 import { join } from "path";
 
 const root = process.cwd();
 const dataDir = join(root, ".localdb");
 const PORT = 5544;
-const env: Record<string, string> = { ...process.env } as Record<string, string>;
+const env: NodeJS.ProcessEnv = { ...process.env };
 const envFile = join(root, "data", "local.env");
 if (existsSync(envFile)) {
   for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
@@ -21,6 +21,13 @@ if (existsSync(envFile)) {
   }
 }
 env.DATABASE_URL = `postgres://postgres:local@localhost:${PORT}/champions`;
+// Also write .env.local so `npm run dev` works while this database is running.
+writeFileSync(
+  join(root, ".env.local"),
+  `# Written by npm run local\nDATABASE_URL=${env.DATABASE_URL}\n` +
+    (env.INITIAL_PASSWORD ? `INITIAL_PASSWORD=${env.INITIAL_PASSWORD}\n` : "") +
+    (env.ADMIN_MOBILE ? `ADMIN_MOBILE=${env.ADMIN_MOBILE}\n` : ""),
+);
 
 function run(cmd: string, args: string[]) {
   const r = spawnSync(cmd, args, { stdio: "inherit", env, shell: process.platform === "win32" });

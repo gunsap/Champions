@@ -3,7 +3,7 @@ import postgres from "postgres";
 import * as schema from "./schema";
 
 const url = process.env.DATABASE_URL;
-if (!url) throw new Error("DATABASE_URL is not set");
+if (!url) throw new Error("DATABASE_URL is not set. To preview on this computer, stop the server and run: npm run local");
 
 const globalForDb = globalThis as unknown as { pg?: ReturnType<typeof postgres> };
 // prepare:false keeps it compatible with Supabase's transaction pooler
