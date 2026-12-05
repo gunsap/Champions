@@ -4,6 +4,11 @@ import { requireUser, isLeadership } from "@/lib/auth";
 import { getMember, formatMobile } from "@/lib/members";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
+import { listGives, listAsks } from "@/lib/gives-asks";
+import { ItemCard } from "@/components/item-card";
+import { HelpButton } from "@/components/help-button";
+import { db, schema } from "@/db";
+import { and, eq } from "drizzle-orm";
 
 export default async function MemberProfile({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -14,6 +19,13 @@ export default async function MemberProfile({ params }: { params: Promise<{ id: 
   const lead = isLeadership(user);
   const mobile = r.mobile && (r.showMobile || lead || self) ? r.mobile : null;
   const email = r.email && (r.showEmail || lead || self) ? r.email : null;
+  const [gives, asks] = await Promise.all([listGives({ memberId: r.id }), listAsks({ memberId: r.id })]);
+  const cr = schema.connectionRequests;
+  const sent = user.memberId && !self ? await db.select({ askId: cr.askId, giveId: cr.giveId, kind: cr.kind }).from(cr)
+    .where(and(eq(cr.fromMemberId, user.memberId), eq(cr.toMemberId, r.id), eq(cr.status, "pending"))) : [];
+  const sentAsk = new Set(sent.filter((x) => x.kind === "can_help").map((x) => x.askId));
+  const sentGive = new Set(sent.filter((x) => x.kind === "intro_request").map((x) => x.giveId));
+  const manage = self || user.role === "admin";
   const site = r.website ? (r.website.startsWith("http") ? r.website : `https://${r.website}`) : null;
   const facts: [string, string | null][] = [
     ["Designation", r.designation], ["Location", r.location],
@@ -59,10 +71,29 @@ export default async function MemberProfile({ params }: { params: Promise<{ id: 
         {!mobile && !email && !site && facts.every(([, v]) => !v) && <p className="p-4 text-sm text-mute">{self ? "Add your business details so members know how to refer you." : "This member has not added more details yet."}</p>}
       </section>
 
-      <section className="grid grid-cols-2 gap-2">
-        <div className="card p-4"><div className="font-display text-[15px] font-bold">Gives</div><p className="mt-1 text-xs text-mute">Five Gives per member arrive in phase 2.</p></div>
-        <div className="card p-4"><div className="font-display text-[15px] font-bold">Asks</div><p className="mt-1 text-xs text-mute">Five Asks per member arrive in phase 2.</p></div>
-      </section>
+      <nav className="grid grid-cols-2 gap-2">
+        <a href="#gives" className="card flex items-center gap-2 p-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-good-soft text-good"><Icon name="hand" size={18} /></span><span><b className="block font-display text-lg leading-none">{gives.length}</b><span className="text-xs text-mute">Gives</span></span></a>
+        <a href="#asks" className="card flex items-center gap-2 p-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon name="search" size={18} /></span><span><b className="block font-display text-lg leading-none">{asks.length}</b><span className="text-xs text-mute">Asks</span></span></a>
+      </nav>
+      {(["give", "ask"] as const).map((kind) => {
+        const items = kind === "give" ? gives : asks;
+        const word = kind === "give" ? "Gives" : "Asks";
+        const manageHref = `/business/${kind}s${self ? "" : `?member=${r.id}`}`;
+        return (
+          <section key={kind} id={`${kind}s`} className="scroll-mt-24 space-y-2">
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="font-display text-[17px] font-extrabold">{word}</h2>
+              {manage && <Link href={manageHref} className="text-sm font-bold text-brand">Manage</Link>}
+            </div>
+            {items.length === 0 ? (
+              <p className="card p-4 text-sm text-mute">{self ? <>You have no active {word}. <Link href={`/business/${kind}s/new`} className="font-bold text-brand">Add one</Link></> : `No active ${word} yet.`}</p>
+            ) : items.map((it) => (
+              <ItemCard key={it.id} kind={kind} item={it} showOwner={false}
+                footer={!self && user.memberId ? <HelpButton kind={kind === "ask" ? "can_help" : "intro_request"} targetId={it.id} ownerName={r.fullName.split(" ")[0]} sent={kind === "ask" ? sentAsk.has(it.id) : sentGive.has(it.id)} /> : undefined} />
+            ))}
+          </section>
+        );
+      })}
       {lead && r.reviewFlags && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn"><b>Admin note:</b> {r.reviewFlags}</p>}
     </div>
   );

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { Icon, type IconName } from "@/components/icons";
+import { slotCounts } from "@/lib/gives-asks";
 
 function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; title: string; sub: string; soon?: string }) {
   const inner = (
@@ -16,14 +17,16 @@ function Row({ href, icon, title, sub, soon }: { href?: string; icon: IconName; 
 
 export default async function Business() {
   const user = await requireUser();
+  const slots = user.memberId ? await slotCounts(user.memberId) : null;
   return (
     <div className="space-y-3">
       <h1 className="font-display text-[26px] font-extrabold">My Business</h1>
       <section className="card divide-y divide-line">
         {user.memberId && <Row href={`/members/${user.memberId}`} icon="users" title="My profile" sub="How other members see you" />}
         {user.memberId && <Row href="/business/profile" icon="edit" title="Edit my profile" sub="Photo, description, contact and visibility" />}
-        <Row icon="check" title="My Gives" sub="Up to five things you can offer" soon="Phase 2" />
-        <Row icon="search" title="My Asks" sub="Up to five introductions you want" soon="Phase 2" />
+        {user.memberId && <Row href="/business/gives" icon="hand" title="My Gives" sub={`${slots?.gives.active ?? 0} of 5 active · what you can offer`} />}
+        {user.memberId && <Row href="/business/asks" icon="search" title="My Asks" sub={`${slots?.asks.active ?? 0} of 5 active · introductions you want`} />}
+        {user.memberId && <Row href="/matches/requests" icon="link" title="Connection requests" sub="“I can help” offers and introduction requests" />}
         <Row icon="brief" title="My leads and follow-ups" sub="Pipeline from referral to customer" soon="Phase 4" />
       </section>
       {user.role === "admin" && (
@@ -33,6 +36,7 @@ export default async function Business() {
           <Row href="/admin/import" icon="upload" title="Bulk member import" sub="Excel or CSV with preview and checks" />
           <Row href="/admin/photos" icon="image" title="Photo mapping" sub="Upload photos and match them to members" />
           <Row href="/admin/users" icon="key" title="Users and logins" sub="Roles, password resets, access" />
+          <Row href="/admin/matching" icon="match" title="Smart matching" sub="Score thresholds and recalculation" />
         </section>
       )}
       <section className="card divide-y divide-line">

@@ -3,6 +3,7 @@ import { requireUser, isLeadership } from "@/lib/auth";
 import { listMembers, categoriesInUse, formatMobile } from "@/lib/members";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
+import { Tabs } from "@/components/tabs";
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; cat?: string }> }) {
   const user = await requireUser();
@@ -14,6 +15,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-3">
+      <Tabs active="/members" items={[{ href: "/members", label: "Members" }, { href: "/gives", label: "Gives" }, { href: "/asks", label: "Asks" }]} />
       <div className="flex items-baseline justify-between">
         <h1 className="font-display text-[26px] font-extrabold">Members</h1>
         <span className="text-xs text-mute">{total} members · {cats.length} categories</span>

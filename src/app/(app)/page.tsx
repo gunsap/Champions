@@ -5,6 +5,10 @@ import { db, schema } from "@/db";
 import { getMember, completeness } from "@/lib/members";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
+import { myMatches, pendingIncoming, unseenMatchCount } from "@/lib/match-queries";
+import { slotCounts } from "@/lib/gives-asks";
+import { getThresholds } from "@/lib/settings";
+import { MatchCard } from "@/components/match-ui";
 
 export default async function Home() {
   const user = await requireUser();
@@ -19,6 +23,14 @@ export default async function Home() {
   const order = ["President", "Vice President", "Treasurer"];
   headTable.sort((a, b) => order.indexOf(a.role ?? "") - order.indexOf(b.role ?? ""));
   const score = me ? completeness(me) : 0;
+  const t = await getThresholds();
+  const [mine, pending, unseen, slots] = me
+    ? await Promise.all([myMatches(me.id, "all", t.potential), pendingIncoming(me.id), unseenMatchCount(me.id, t.potential), slotCounts(me.id)])
+    : [[], 0, 0, null];
+  const [chapter] = await db.select({
+    gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
+    asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
+  }).from(sql`(select 1) as one`);
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
@@ -46,9 +58,45 @@ export default async function Home() {
         </Link>
       )}
 
+      {pending > 0 && (
+        <Link href="/matches/requests" className="card flex items-center gap-3 border-brand/30 bg-brand-soft p-4">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-brand text-white"><Icon name="hand" size={20} /></span>
+          <span className="flex-1"><span className="block text-sm font-bold">{pending} connection {pending === 1 ? "request" : "requests"} waiting</span><span className="block text-xs text-mute">Members offering help or asking for an introduction</span></span>
+          <Icon name="chev" size={18} className="text-mute" />
+        </Link>
+      )}
+
+      {me && slots && (
+        <div className="grid grid-cols-4 gap-2">
+          {([["Gives", `${slots.gives.active}/5`, "/business/gives"], ["Asks", `${slots.asks.active}/5`, "/business/asks"], ["Matches", String(mine.length), "/matches"], ["New", String(unseen), "/matches"]] as const).map(([l, v, h]) => (
+            <Link key={l} href={h} className="card p-2.5 text-center"><div className={`font-display text-xl font-extrabold ${l === "New" && unseen ? "text-brand" : "text-navy"}`}>{v}</div><div className="text-[11px] text-mute">{l}</div></Link>
+          ))}
+        </div>
+      )}
+
+      {me && slots && slots.gives.active + slots.asks.active === 0 && (
+        <section className="card p-4">
+          <h2 className="font-display text-[15px] font-bold">Start with your Gives and Asks</h2>
+          <p className="mt-1 text-sm text-mute">Add up to five of each. Smart Matches then finds the members who can help you, and the ones you can help.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link href="/business/gives/new" className="btn btn-navy"><Icon name="hand" size={17} />Add a Give</Link>
+            <Link href="/business/asks/new" className="btn btn-primary"><Icon name="search" size={17} />Add an Ask</Link>
+          </div>
+        </section>
+      )}
+
+      {mine.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between"><h2 className="font-display text-[17px] font-extrabold">Top matches</h2><Link href="/matches" className="text-sm font-bold text-brand">See all</Link></div>
+          {mine.slice(0, 3).map((m) => <MatchCard key={m.id} m={m} viewer={me!.id} t={t} />)}
+        </section>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.members}</div><div className="text-xs text-mute">Active members</div></Link>
         <Link href="/members" className="card p-3"><div className="font-display text-2xl font-extrabold text-navy">{stats.categories}</div><div className="text-xs text-mute">Business categories</div></Link>
+        <Link href="/gives" className="card p-3"><div className="font-display text-2xl font-extrabold text-good">{chapter.gives}</div><div className="text-xs text-mute">Chapter Gives</div></Link>
+        <Link href="/asks" className="card p-3"><div className="font-display text-2xl font-extrabold text-brand">{chapter.asks}</div><div className="text-xs text-mute">Chapter Asks</div></Link>
       </div>
 
       {headTable.length > 0 && (
@@ -69,7 +117,7 @@ export default async function Home() {
       <section className="card p-4">
         <h2 className="font-display text-[15px] font-bold">Coming to the app</h2>
         <ul className="mt-2 space-y-2 text-sm">
-          {[["Your five Gives and five Asks, with Smart Matches", "Phase 2"], ["One-to-one requests and meeting outcomes", "Phase 3"], ["Leads, follow-ups and your pipeline", "Phase 4"], ["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
+          {[["One-to-one requests and meeting outcomes", "Phase 3"], ["Leads, follow-ups and your pipeline", "Phase 4"], ["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
             <li key={t} className="flex items-start justify-between gap-3"><span>{t}</span><span className="chip flex-none bg-canvas text-mute">{p}</span></li>
           ))}
         </ul>

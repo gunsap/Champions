@@ -1,16 +1,25 @@
 # Champions Connect
 
-Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory and profiles now; Gives, Asks, Smart Matches, one-to-ones, leads and dashboards in later phases.
+Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory, profiles, Gives, Asks and Smart Matches now; one-to-ones, leads and dashboards in later phases.
 
 **Stack:** Next.js 15 (App Router, TypeScript, Tailwind 4) · Postgres via Drizzle ORM (Supabase in production) · hosted on Vercel.
 
-## Phase 1 (this version)
+## Phase 1
 - Login with mobile number and password; everyone starts with the chapter's starting password and must set their own on first sign-in. Passwords are bcrypt-hashed, sessions are httpOnly cookies, 5 wrong tries lock a login for 15 minutes.
 - Roles: `admin`, `leadership` (head table), `member`.
 - Member directory with search and category filter, member profiles, edit-my-profile with photo and contact visibility.
 - Admin: dashboard of records to review, bulk import from .xlsx/.csv with preview and inline fixes, photo upload and mapping, add member, users and logins (roles, reset password, disable, create login).
 - Photos are stored in the database and served only to signed-in users.
 - Audit log of logins, profile edits, imports, role changes and resets.
+
+## Phase 2
+- Five active Gives and five active Asks per member, checked on the server inside a row lock. Edit, make inactive (frees a slot), reactivate, delete inactive ones nobody has acted on.
+- Chapter Give list and Ask list with search (title, keywords, member, company) and filters (industry, business category, target designation).
+- Smart matching without any external AI (`src/lib/match-core.ts`): stemmed keywords with business synonyms, weighted keywords 35, text 20, industry 20, category 10, designation 10, company type 5; thin evidence is capped. One row per Give–Ask pair, refreshed in place when either side changes.
+- Smart Matches: "Help for me", "I can help" and (head table/admin) "Chapter" views, band filters, match details with reasons, status tracking (new → viewed → interested → connection requested → connected, not relevant, reopen).
+- "I can help" on any Ask and "Request introduction" on any Give create connection requests; the other member accepts or declines with a reply. Matches are visible only to the two members and the head table/admin.
+- In-app notifications with an unread badge for new matches, interest, requests and replies.
+- Admin: Smart matching page with chapter counts, adjustable Excellent/Strong/Potential thresholds and a full recalculation.
 
 ## Run locally
 ```bash

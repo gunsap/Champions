@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { BottomNav } from "@/components/bottom-nav";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
+import { unreadNotifications } from "@/lib/match-queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -12,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? (await db.select({ id: schema.members.id, fullName: schema.members.fullName, v: schema.members.photoUpdatedAt })
         .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1))[0]
     : null;
+  const unread = user.memberId ? await unreadNotifications(user.memberId) : 0;
   return (
     <div className="min-h-dvh pb-24">
       <header className="safe-top sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
@@ -24,9 +26,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink" title="Notifications arrive in phase 5" aria-label="Notifications">
+            <Link href="/notifications" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
               <Icon name="bell" size={20} />
-            </span>
+              {unread > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span>}
+            </Link>
             <Link href="/business" aria-label="My profile and settings">
               {me ? <Avatar memberId={me.id} name={me.fullName} hasPhoto={!!me.v} version={me.v?.getTime()} size={40} /> :
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy text-white"><Icon name="shield" size={20} /></span>}

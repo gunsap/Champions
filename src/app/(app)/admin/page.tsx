@@ -31,6 +31,7 @@ export default async function AdminHome() {
         <Link href="/admin/members/new" className="btn btn-soft"><Icon name="plus" size={18} />Add member</Link>
         <Link href="/admin/photos" className="btn btn-soft"><Icon name="image" size={18} />Photos</Link>
         <Link href="/admin/users" className="btn btn-soft"><Icon name="key" size={18} />Logins</Link>
+        <Link href="/admin/matching" className="btn btn-soft col-span-2"><Icon name="match" size={18} />Smart matching settings</Link>
       </div>
       <section id="review" className="card">
         <h2 className="p-4 pb-2 font-display text-[15px] font-bold">Records to review ({flagged.length})</h2>
