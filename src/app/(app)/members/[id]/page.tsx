@@ -56,7 +56,7 @@ export default async function MemberProfile({ params }: { params: Promise<{ id: 
             {mobile ? <a href={`tel:+91${mobile}`} className="btn btn-soft"><Icon name="phone" size={17} />Call</a> : <span className="btn btn-soft opacity-50">No number</span>}
             {mobile ? <a href={`https://wa.me/91${mobile}`} target="_blank" rel="noopener noreferrer" className="btn btn-soft"><Icon name="whatsapp" size={17} />WhatsApp</a> : <span className="btn btn-soft opacity-50">WhatsApp</span>}
             {self ? <Link href="/business/profile" className="btn btn-primary"><Icon name="edit" size={17} />Edit</Link>
-              : <span className="btn btn-soft text-xs opacity-60" title="One-to-one booking arrives in phase 3">1-2-1 soon</span>}
+              : user.memberId ? <Link href={`/one-to-one/new?with=${r.id}`} className="btn btn-primary"><Icon name="cal" size={17} />1-2-1</Link> : <span />}
           </div>
         </div>
       </section>

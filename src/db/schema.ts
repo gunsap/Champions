@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, customType, index, uniqueIndex, date,
+  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, customType, index, uniqueIndex, date, bigint,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -189,3 +189,95 @@ export const appSettings = pgTable("app_settings", {
   value: jsonb("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ---------- Phase 3: one-to-ones, meeting outcomes, opportunities ---------- */
+
+export const meetingStatusEnum = pgEnum("meeting_status", ["requested", "proposed", "confirmed", "completed", "cancelled", "declined"]);
+export const meetingModeEnum = pgEnum("meeting_mode", ["physical", "online"]);
+export const leadSourceEnum = pgEnum("lead_source", ["match", "one_to_one", "member_referral", "external_referral", "other"]);
+export const leadStageEnum = pgEnum("lead_stage", ["generated", "contacted", "qualified", "meeting", "proposal", "won", "lost"]);
+
+export const oneToOnes = pgTable("one_to_ones", {
+  id: serial("id").primaryKey(),
+  requesterId: integer("requester_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  inviteeId: integer("invitee_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  durationMin: integer("duration_min").notNull().default(45),
+  mode: meetingModeEnum("mode").notNull().default("physical"),
+  location: text("location"),
+  meetingLink: text("meeting_link"),
+  agenda: text("agenda"),
+  expectedOpportunity: text("expected_opportunity"),
+  notes: text("notes"), // shared discussion notes
+  status: meetingStatusEnum("status").notNull().default("requested"),
+  proposedById: integer("proposed_by_id").references(() => members.id, { onDelete: "set null" }), // who must NOT answer the current proposal
+  proposalNote: text("proposal_note"),
+  matchId: integer("match_id").references(() => matches.id, { onDelete: "set null" }),
+  cancelledById: integer("cancelled_by_id").references(() => members.id, { onDelete: "set null" }),
+  cancelReason: text("cancel_reason"),
+  reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  outcomeNudgedAt: timestamp("outcome_nudged_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("o2o_requester_idx").on(t.requesterId, t.startsAt),
+  index("o2o_invitee_idx").on(t.inviteeId, t.startsAt),
+  index("o2o_status_idx").on(t.status, t.startsAt),
+]);
+
+export const meetingOutcomes = pgTable("meeting_outcomes", {
+  id: serial("id").primaryKey(),
+  oneToOneId: integer("one_to_one_id").notNull().references(() => oneToOnes.id, { onDelete: "cascade" }),
+  memberId: integer("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  understanding: boolean("understanding").notNull().default(false),
+  referralIdentified: boolean("referral_identified").notNull().default(false),
+  introPromised: boolean("intro_promised").notNull().default(false),
+  introCompleted: boolean("intro_completed").notNull().default(false),
+  opportunityIdentified: boolean("opportunity_identified").notNull().default(false),
+  followUpRequired: boolean("follow_up_required").notNull().default(false),
+  noOpportunity: boolean("no_opportunity").notNull().default(false),
+  rating: integer("rating"),
+  notes: text("notes"),
+  nextAction: text("next_action"),
+  nextFollowUp: date("next_follow_up"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("outcome_meeting_member_idx").on(t.oneToOneId, t.memberId)]);
+
+/** Opportunities are leads from the start; phase 4 adds the pipeline, activities and follow-ups. */
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  customerName: text("customer_name").notNull(),
+  contactPerson: text("contact_person"),
+  mobile: text("mobile"),
+  email: text("email"),
+  industry: text("industry"),
+  category: text("category"),
+  ownerMemberId: integer("owner_member_id").notNull().references(() => members.id), // receives the business
+  referringMemberId: integer("referring_member_id").references(() => members.id), // passed the referral
+  createdByMemberId: integer("created_by_member_id").references(() => members.id),
+  source: leadSourceEnum("source").notNull(),
+  giveId: integer("give_id").references(() => gives.id, { onDelete: "set null" }),
+  askId: integer("ask_id").references(() => asks.id, { onDelete: "set null" }),
+  matchId: integer("match_id").references(() => matches.id, { onDelete: "set null" }),
+  oneToOneId: integer("one_to_one_id").references(() => oneToOnes.id, { onDelete: "set null" }),
+  estimatedValue: bigint("estimated_value", { mode: "number" }),
+  probability: integer("probability"),
+  expectedClosure: date("expected_closure"),
+  description: text("description"),
+  nextAction: text("next_action"),
+  followUpDate: date("follow_up_date"),
+  remarks: text("remarks"),
+  stage: leadStageEnum("stage").notNull().default("generated"),
+  closedAt: date("closed_at"),
+  actualValue: bigint("actual_value", { mode: "number" }),
+  closeReason: text("close_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("leads_owner_idx").on(t.ownerMemberId, t.stage),
+  index("leads_referrer_idx").on(t.referringMemberId, t.stage),
+  index("leads_o2o_idx").on(t.oneToOneId),
+]);

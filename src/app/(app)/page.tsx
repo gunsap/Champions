@@ -9,6 +9,8 @@ import { myMatches, pendingIncoming, unseenMatchCount } from "@/lib/match-querie
 import { slotCounts } from "@/lib/gives-asks";
 import { getThresholds } from "@/lib/settings";
 import { MatchCard } from "@/components/match-ui";
+import { upcoming, awaitingMe, needsWrapUp } from "@/lib/one-to-ones";
+import { MeetingCard } from "@/components/meeting-card";
 
 export default async function Home() {
   const user = await requireUser();
@@ -27,6 +29,8 @@ export default async function Home() {
   const [mine, pending, unseen, slots] = me
     ? await Promise.all([myMatches(me.id, "all", t.potential), pendingIncoming(me.id), unseenMatchCount(me.id, t.potential), slotCounts(me.id)])
     : [[], 0, 0, null];
+  const [meetNext, meetAsk, meetWrap] = me ? await Promise.all([upcoming(me.id), awaitingMe(me.id), needsWrapUp(me.id)]) : [[], [], []];
+  const nextMeeting = meetNext.find((x) => x.startsAt.getTime() > Date.now());
   const [chapter] = await db.select({
     gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
     asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
@@ -64,6 +68,15 @@ export default async function Home() {
           <span className="flex-1"><span className="block text-sm font-bold">{pending} connection {pending === 1 ? "request" : "requests"} waiting</span><span className="block text-xs text-mute">Members offering help or asking for an introduction</span></span>
           <Icon name="chev" size={18} className="text-mute" />
         </Link>
+      )}
+
+      {(meetAsk.length > 0 || meetWrap.length > 0 || nextMeeting) && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between"><h2 className="font-display text-[17px] font-extrabold">One-to-ones</h2><Link href="/one-to-one" className="text-sm font-bold text-brand">Calendar</Link></div>
+          {meetAsk.slice(0, 2).map((x) => <MeetingCard key={x.id} m={x} me={me!.id} highlight note={x.status === "proposed" ? "Reply to new time" : "Waiting for your answer"} />)}
+          {meetWrap.slice(0, 2).map((x) => <MeetingCard key={x.id} m={x} me={me!.id} highlight note="Record the outcome" />)}
+          {nextMeeting && <MeetingCard m={nextMeeting} me={me!.id} note="Next meeting" />}
+        </section>
       )}
 
       {me && slots && (
@@ -117,7 +130,7 @@ export default async function Home() {
       <section className="card p-4">
         <h2 className="font-display text-[15px] font-bold">Coming to the app</h2>
         <ul className="mt-2 space-y-2 text-sm">
-          {[["One-to-one requests and meeting outcomes", "Phase 3"], ["Leads, follow-ups and your pipeline", "Phase 4"], ["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
+          {[["Leads, follow-ups and your pipeline", "Phase 4"], ["Dashboards, notifications and success stories", "Phase 5"]].map(([t, p]) => (
             <li key={t} className="flex items-start justify-between gap-3"><span>{t}</span><span className="chip flex-none bg-canvas text-mute">{p}</span></li>
           ))}
         </ul>

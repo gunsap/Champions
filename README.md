@@ -1,6 +1,6 @@
 # Champions Connect
 
-Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory, profiles, Gives, Asks and Smart Matches now; one-to-ones, leads and dashboards in later phases.
+Mobile-first web app (installable PWA) for BNI Chennai North Champions: member directory, profiles, Gives, Asks, Smart Matches, one-to-ones and opportunities now; the lead pipeline and dashboards in later phases.
 
 **Stack:** Next.js 15 (App Router, TypeScript, Tailwind 4) · Postgres via Drizzle ORM (Supabase in production) · hosted on Vercel.
 
@@ -20,6 +20,14 @@ Mobile-first web app (installable PWA) for BNI Chennai North Champions: member d
 - "I can help" on any Ask and "Request introduction" on any Give create connection requests; the other member accepts or declines with a reply. Matches are visible only to the two members and the head table/admin.
 - In-app notifications with an unread badge for new matches, interest, requests and replies.
 - Admin: Smart matching page with chapter counts, adjustable Excellent/Strong/Potential thresholds and a full recalculation.
+
+## Phase 3
+- One-to-ones: request from a match, a profile or the One-to-One tab (quick time picks, in person or online, agenda, expected opportunity). The other member accepts, suggests another time or declines; either can reschedule or cancel with a reason. Only one open request per pair.
+- One-to-One tab: waiting for your answer, meetings to wrap up, month calendar, upcoming by day, history, and member stats (scheduled, completed, pending, conversion to opportunity). Head table and admin get a chapter view with meetings by member.
+- Reminders without background jobs: when a member opens the app, a meeting within 24 hours sends one reminder, and a past meeting sends one nudge to record the outcome. Calendar file (.ics) download for confirmed meetings.
+- Outcomes recorded by each member separately (structured flags, rating, notes, next action, follow-up date). Ticking "Business opportunity identified" goes straight to creating an opportunity, prefilled from the outcome.
+- Opportunities are stored as leads from the start (`leads` table: who receives the business, who referred it, source, linked match, Give, Ask and one-to-one, value, probability, dates). Visible to those two members, the creator, the head table and the admin. My opportunities lists business for me and referrals I gave.
+- Linked Smart Matches move forward automatically: one-to-one scheduled, completed, opportunity created.
 
 ## Run locally
 ```bash

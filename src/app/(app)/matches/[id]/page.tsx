@@ -88,7 +88,13 @@ export default async function MatchDetail({ params }: { params: Promise<{ id: st
               : iGive ? <HelpButton kind="can_help" targetId={m.ask.id} ownerName={m.asker.name.split(" ")[0]} />
               : <HelpButton kind="intro_request" targetId={m.give.id} ownerName={m.giver.name.split(" ")[0]} />
           )}
-          {connected && <p className="rounded-xl bg-good-soft p-3 text-sm text-good">You&apos;re connected. One-to-one booking arrives in the next update; for now, call or message to set a time.</p>}
+          {connected && <p className="rounded-xl bg-good-soft p-3 text-sm text-good">You&apos;re connected. Book a one-to-one to explore it properly.</p>}
+          {!closed && (
+            <div className="grid grid-cols-2 gap-2">
+              <Link href={`/one-to-one/new?match=${id}`} className="btn btn-navy"><Icon name="cal" size={16} />Schedule 1-2-1</Link>
+              <Link href={`/leads/new?match=${id}`} className="btn btn-soft"><Icon name="brief" size={16} />Create opportunity</Link>
+            </div>
+          )}
           <div className="flex gap-2">
             {!closed && ["new", "viewed"].includes(status) && <StatusButton id={id} act="interested" label="Interested" icon="spark" />}
             {!closed && !connected && <StatusButton id={id} act="connected" label="Mark connected" icon="check" />}

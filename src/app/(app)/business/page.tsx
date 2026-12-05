@@ -27,7 +27,8 @@ export default async function Business() {
         {user.memberId && <Row href="/business/gives" icon="hand" title="My Gives" sub={`${slots?.gives.active ?? 0} of 5 active · what you can offer`} />}
         {user.memberId && <Row href="/business/asks" icon="search" title="My Asks" sub={`${slots?.asks.active ?? 0} of 5 active · introductions you want`} />}
         {user.memberId && <Row href="/matches/requests" icon="link" title="Connection requests" sub="“I can help” offers and introduction requests" />}
-        <Row icon="brief" title="My leads and follow-ups" sub="Pipeline from referral to customer" soon="Phase 4" />
+        {user.memberId && <Row href="/business/leads" icon="brief" title="My opportunities" sub="Business from matches, one-to-ones and referrals" />}
+        {user.memberId && <Row href="/one-to-one?tab=history" icon="cal" title="My one-to-one history" sub="Past meetings and their outcomes" />}
       </section>
       {user.role === "admin" && (
         <section className="card divide-y divide-line">

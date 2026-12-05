@@ -6,6 +6,7 @@ import { BottomNav } from "@/components/bottom-nav";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { unreadNotifications } from "@/lib/match-queries";
+import { runDueReminders } from "@/lib/one-to-ones";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? (await db.select({ id: schema.members.id, fullName: schema.members.fullName, v: schema.members.photoUpdatedAt })
         .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1))[0]
     : null;
+  if (user.memberId) await runDueReminders(user.memberId);
   const unread = user.memberId ? await unreadNotifications(user.memberId) : 0;
   return (
     <div className="min-h-dvh pb-24">
