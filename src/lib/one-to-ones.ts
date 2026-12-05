@@ -129,3 +129,57 @@ export async function runDueReminders(memberId: number) {
 export async function outcomesFor(meetingId: number) {
   return db.select().from(schema.meetingOutcomes).where(eq(schema.meetingOutcomes.oneToOneId, meetingId));
 }
+
+/* ---------- double-booking checks ---------- */
+const BUSY = ["requested", "proposed", "confirmed"] as const;
+export type Clash = { meetingId: number; memberId: number; memberName: string; withName: string; startsAt: Date; durationMin: number };
+
+/** Busy one-to-ones (pending or confirmed) of these members that overlap the given slot. */
+export async function findClashes(memberIds: number[], startsAt: Date, durationMin: number, excludeId?: number, statuses: readonly ("requested" | "proposed" | "confirmed")[] = BUSY): Promise<Clash[]> {
+  const end = new Date(startsAt.getTime() + durationMin * 60000);
+  const rows = await db.select({ id: o.id, rqId: rq.id, rqName: rq.fullName, ivId: iv.id, ivName: iv.fullName, startsAt: o.startsAt, durationMin: o.durationMin })
+    .from(o).innerJoin(rq, eq(o.requesterId, rq.id)).innerJoin(iv, eq(o.inviteeId, iv.id))
+    .where(and(
+      inArray(o.status, [...statuses]),
+      or(inArray(o.requesterId, memberIds), inArray(o.inviteeId, memberIds)),
+      sql`${o.startsAt} < ${end.toISOString()}::timestamptz`,
+      sql`${o.startsAt} + make_interval(mins => ${o.durationMin}) > ${startsAt.toISOString()}::timestamptz`,
+      excludeId ? sql`${o.id} <> ${excludeId}` : undefined,
+    ))
+    .orderBy(asc(o.startsAt));
+  const out: Clash[] = [];
+  for (const r of rows) for (const id of memberIds) {
+    if (r.rqId === id) out.push({ meetingId: r.id, memberId: id, memberName: r.rqName, withName: r.ivName, startsAt: r.startsAt, durationMin: r.durationMin });
+    else if (r.ivId === id) out.push({ meetingId: r.id, memberId: id, memberName: r.ivName, withName: r.rqName, startsAt: r.startsAt, durationMin: r.durationMin });
+  }
+  return out;
+}
+
+/** The next free slots (Mon–Sat, 9 am–7 pm India time, half-hourly) for all these members, from the asked day on. */
+export async function freeSlots(memberIds: number[], fromDate: string, durationMin: number, excludeId?: number, count = 4) {
+  const startDay = new Date(`${fromDate}T00:00:00+05:30`);
+  const horizon = new Date(startDay.getTime() + 15 * 86400000);
+  const busy = await db.select({ s: o.startsAt, d: o.durationMin }).from(o).where(and(
+    inArray(o.status, [...BUSY]), or(inArray(o.requesterId, memberIds), inArray(o.inviteeId, memberIds)),
+    sql`${o.startsAt} < ${horizon.toISOString()}::timestamptz`, sql`${o.startsAt} > ${new Date(startDay.getTime() - 86400000).toISOString()}::timestamptz`,
+    excludeId ? sql`${o.id} <> ${excludeId}` : undefined));
+  const slots: { date: string; time: string; label: string }[] = [];
+  const earliest = Date.now() + 30 * 60000;
+  for (let day = 0; day < 14 && slots.length < count; day++) {
+    const d = new Date(startDay.getTime() + day * 86400000 + 12 * 3600000);
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+    if (new Date(`${date}T12:00:00+05:30`).getUTCDay() === 0) continue; // Sunday
+    let perDay = 0;
+    for (let mins = 9 * 60; mins + durationMin <= 19 * 60 && slots.length < count && perDay < 2; mins += 30) {
+      const time = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+      const s = new Date(`${date}T${time}:00+05:30`);
+      if (s.getTime() < earliest) continue;
+      const e = s.getTime() + durationMin * 60000;
+      if (busy.some((b) => b.s.getTime() < e && b.s.getTime() + b.d * 60000 > s.getTime())) continue;
+      slots.push({ date, time, label: fmtWhen(s) });
+      perDay++;
+      mins += 60; // spread suggestions through the day
+    }
+  }
+  return slots;
+}

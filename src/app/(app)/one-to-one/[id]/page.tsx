@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, like } from "drizzle-orm";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { db, schema } from "@/db";
-import { getMeeting, outcomesFor } from "@/lib/one-to-ones";
+import { getMeeting, outcomesFor, findClashes } from "@/lib/one-to-ones";
+import { ClashNotice } from "@/components/clash-dialog";
 import { leadsForMeeting, leadCode, STAGE_LABEL } from "@/lib/leads";
 import { formatMobile } from "@/lib/members";
-import { fmtWhen, toIstParts, inr } from "@/lib/time";
+import { fmtWhen, fmtTime, toIstParts, inr } from "@/lib/time";
 import { acceptMeetingAction, declineMeetingAction, cancelMeetingAction, completeMeetingAction } from "@/app/actions/one-to-ones";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
@@ -20,7 +21,7 @@ const FLAGS: [keyof Awaited<ReturnType<typeof outcomesFor>>[number], string][] =
   ["opportunityIdentified", "Business opportunity identified"], ["followUpRequired", "Follow-up required"], ["noOpportunity", "No immediate opportunity"],
 ];
 
-export default async function MeetingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ existing?: string; saved?: string }> }) {
+export default async function MeetingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ existing?: string; saved?: string; clash?: string }> }) {
   const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -38,6 +39,12 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   const myOutcome = outcomes.find((o) => o.memberId === me);
   const otherOutcome = outcomes.find((o) => o.memberId !== me);
   const now = Date.now();
+  const clashes = sp.clash && party ? await findClashes([m.requester.id, m.invitee.id], m.startsAt, m.durationMin, id, ["confirmed"]) : [];
+  const clash = clashes.length ? {
+    title: `${fmtWhen(m.startsAt)} is already booked`,
+    lines: [...new Set(clashes.map((c) => `${c.memberId === me ? "You have" : `${c.memberName.split(" ")[0]} has`} a confirmed one-to-one with ${c.withName} at ${fmtTime(c.startsAt)}`)), "Tap Suggest another time to send a different time"],
+    slots: [],
+  } : null;
   const s = m.status;
   const mayAnswer = party && ((s === "requested" && m.invitee.id === me) || (s === "proposed" && m.proposedById !== me));
   const waitingOnThem = party && ((s === "requested" && m.requester.id === me) || (s === "proposed" && m.proposedById === me));
@@ -50,6 +57,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   return (
     <div className="space-y-3">
       <Link href="/one-to-one" className="inline-flex items-center gap-1 text-sm font-semibold text-mute"><Icon name="back" size={18} />One-to-One</Link>
+      {clash && <ClashNotice clash={clash} href={`/one-to-one/${id}`} />}
       {sp.existing && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">You already have an open one-to-one with {other.name}. Here it is.</p>}
       {sp.saved && <p className="rounded-xl bg-good-soft p-3 text-sm font-semibold text-good">Outcome saved.</p>}
 

@@ -1,3 +1,4 @@
+import net from "node:net";
 /**
  * One-command local preview with a private Postgres inside the project folder.
  *   npm run local
@@ -35,6 +36,15 @@ function run(cmd: string, args: string[]) {
 }
 
 async function main() {
+  const busy = await new Promise<boolean>((res) => {
+    const sock = net.connect(PORT, "127.0.0.1");
+    sock.once("connect", () => { sock.destroy(); res(true); });
+    sock.once("error", () => res(false));
+  });
+  if (busy) {
+    console.error(`\nAnother copy of the app's database is already running on port ${PORT}.\nStop it (Ctrl+C in its Terminal window, or run: lsof -ti tcp:${PORT} | xargs kill) and try again.\n`);
+    process.exit(1);
+  }
   const pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "local", port: PORT, persistent: true });
   const fresh = !existsSync(join(dataDir, "PG_VERSION"));
   if (fresh) await pg.initialise();

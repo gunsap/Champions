@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
+import { ClashDialog } from "@/components/clash-dialog";
 import { requestMeetingAction, type O2OState } from "@/app/actions/one-to-ones";
 
 type Opt = { id: number; name: string; category: string | null };
@@ -11,10 +12,14 @@ export function RequestForm({ members, withId, matchId, defaultDate, today, quic
   const [mode, setMode] = useState<"physical" | "online">("physical");
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState("10:00");
+  const [dismissed, setDismissed] = useState<O2OState>(undefined);
   const fe = state?.fieldErrors ?? {};
   const err = (k: string) => fe[k] && <p className="mt-1 text-xs font-semibold text-brand">{fe[k]}</p>;
   return (
-    <form action={action} autoComplete="off" className="space-y-3">
+    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} autoComplete="off" className="space-y-3">
+      {state?.clash && dismissed !== state && (
+        <ClashDialog clash={state.clash} onClose={() => setDismissed(state)} onPick={(d, t) => { setDate(d); setTime(t); setDismissed(state); }} />
+      )}
       {matchId && <input type="hidden" name="matchId" value={matchId} />}
       <section className="card space-y-4 p-4">
         <div>

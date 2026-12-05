@@ -7,10 +7,20 @@ import { db, schema } from "@/db";
 import { requireUser, normaliseMobile } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 import { audit } from "@/lib/audit";
-import { openBetween } from "@/lib/one-to-ones";
-import { fromIst, fmtWhen } from "@/lib/time";
+import { openBetween, findClashes, freeSlots } from "@/lib/one-to-ones";
+import { fromIst, fmtWhen, fmtTime, istDay } from "@/lib/time";
 
-export type O2OState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
+/** Describes a double booking for the pop-up, with free times that suit both members. */
+async function clashInfo(viewer: number, members: number[], startsAt: Date, durationMin: number, excludeId?: number): Promise<ClashInfo | null> {
+  const clashes = await findClashes(members, startsAt, durationMin, excludeId);
+  if (!clashes.length) return null;
+  const lines = clashes.map((c) => `${c.memberId === viewer ? "You have" : `${c.memberName.split(" ")[0]} has`} a one-to-one with ${c.withName} at ${fmtTime(c.startsAt)}–${fmtTime(new Date(c.startsAt.getTime() + c.durationMin * 60000))}`);
+  const slots = await freeSlots(members, istDay(startsAt), durationMin, excludeId);
+  return { title: `${fmtWhen(startsAt)} is already booked`, lines: [...new Set(lines)], slots };
+}
+
+export type ClashInfo = { title: string; lines: string[]; slots: { date: string; time: string; label: string }[] };
+export type O2OState = { error?: string; fieldErrors?: Record<string, string>; clash?: ClashInfo } | undefined;
 const o = schema.oneToOnes, mt = schema.matches;
 const opt = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`).optional().transform((v) => (v ? v : null));
 
@@ -65,6 +75,8 @@ export async function requestMeetingAction(_: O2OState, form: FormData): Promise
   if (!other.userId) return { error: `${other.name} doesn't have a login yet, so they couldn't answer. Ask the chapter admin to create one.` };
   const open = await openBetween(me, d.withId);
   if (open) redirect(`/one-to-one/${open.id}?existing=1`);
+  const clash = await clashInfo(me, [me, d.withId], startsAt, d.durationMin);
+  if (clash) return { error: "That time clashes with another one-to-one. Pick a different time.", clash };
   let matchId = d.matchId;
   if (matchId) {
     const [m] = await db.select({ g: mt.giverMemberId, a: mt.askerMemberId }).from(mt).where(eq(mt.id, matchId)).limit(1);
@@ -90,6 +102,7 @@ async function answer(form: FormData, accept: boolean) {
   const mayAnswer = (m.status === "requested" && m.inviteeId === user.memberId) || (m.status === "proposed" && m.proposedById !== user.memberId);
   if (!mayAnswer) return;
   if (accept && m.startsAt.getTime() < Date.now()) return; // stale time: propose a new one instead
+  if (accept && (await findClashes([m.requesterId, m.inviteeId], m.startsAt, m.durationMin, id, ["confirmed"])).length) redirect(`/one-to-one/${id}?clash=1`);
   await db.update(o).set({ status: accept ? "confirmed" : "declined", updatedAt: new Date(), reminderSentAt: null }).where(eq(o.id, id));
   if (accept) await advanceMatch(m.matchId, "one_to_one_scheduled");
   const me = await nameOf(user.memberId!);
@@ -110,6 +123,8 @@ export async function proposeTimeAction(_: O2OState, form: FormData): Promise<O2
   if (!["requested", "proposed", "confirmed"].includes(m.status)) return { error: "This meeting can no longer be changed." };
   const startsAt = fromIst(String(form.get("date") ?? ""), String(form.get("time") ?? ""));
   if (!startsAt || startsAt.getTime() < Date.now()) return { error: "Pick a date and time in the future." };
+  const clash = await clashInfo(user.memberId!, [m.requesterId, m.inviteeId], startsAt, m.durationMin, id);
+  if (clash) return { error: "That time clashes with another one-to-one. Pick a different time.", clash };
   const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
   const ownRequest = m.status === "requested" && m.requesterId === user.memberId;
   await db.update(o).set({
