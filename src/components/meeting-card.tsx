@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Meeting } from "@/lib/one-to-ones";
 import { TZ, fmtTime } from "@/lib/time";
 import { Avatar } from "./avatar";

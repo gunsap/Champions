@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireRole } from "@/lib/auth";
 import { Importer } from "./importer";
 import { Icon } from "@/components/icons";

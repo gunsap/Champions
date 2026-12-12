@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth";
 import { listRequests, type RequestItem } from "@/lib/match-queries";
 import { acceptRequestAction, declineRequestAction, withdrawRequestAction } from "@/app/actions/matches";

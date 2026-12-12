@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
 

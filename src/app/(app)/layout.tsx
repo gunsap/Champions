@@ -1,8 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/link";
+import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/db";
+import { Suspense } from "react";
 import { BottomNav } from "@/components/bottom-nav";
+import { NavProgress } from "@/components/nav-progress";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { unreadNotifications } from "@/lib/match-queries";
@@ -18,10 +21,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           .from(schema.members).where(eq(schema.members.id, user.memberId)).limit(1).then((r) => r[0] ?? null)
       : Promise.resolve(null),
     user.memberId ? unreadNotifications(user.memberId) : Promise.resolve(0),
-    user.memberId ? Promise.all([runDueReminders(user.memberId), runFollowUpReminders(user.memberId)]) : Promise.resolve(),
   ]);
+  // Reminders write to the database; do that after the page is sent so taps aren't kept waiting.
+  const memberId = user.memberId;
+  if (memberId) {
+    after(() => Promise.all([runDueReminders(memberId), runFollowUpReminders(memberId)]).catch((e) => console.error("reminders", e)));
+  }
   return (
     <div className="min-h-dvh pb-24">
+      <Suspense fallback={null}><NavProgress /></Suspense>
       <header className="safe-top sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3">
           <Link href="/" className="flex items-center gap-2.5">

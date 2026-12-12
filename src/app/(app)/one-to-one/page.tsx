@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { awaitingMe, awaitingThem, upcoming, needsWrapUp, history, stats, byMember, inRange } from "@/lib/one-to-ones";
 import { istDay, fmtDayLabel, TZ } from "@/lib/time";

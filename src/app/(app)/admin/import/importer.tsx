@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { parseImportAction, recheckRowsAction, commitImportAction } from "@/app/actions/admin";
 import type { CheckedRow, ImportResult } from "@/lib/roster-import";
 
