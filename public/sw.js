@@ -1,13 +1,6 @@
-// Retired service worker.
-// The installed iPhone app kept running an old service worker, which made it hang
-// while the same site worked in Safari. The app no longer uses a service worker:
-// any phone that still has one picks up this file, which clears its caches and
-// removes itself. iPhone and Android can still add the app to the home screen.
+// Retired service worker. The app no longer uses one (it made the home-screen app
+// hang on iPhone); the page itself unregisters any old worker, the standard way.
+// If a phone still fetches this file, it does nothing: no fetch handler, and it
+// does not unregister itself, which some iOS versions handle badly.
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
-      .then(() => self.registration.unregister())
-  );
-});
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
