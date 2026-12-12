@@ -7,6 +7,7 @@ import { requireUser, normaliseMobile } from "@/lib/auth";
 import { upsertCategory, upsertCompany } from "@/lib/members";
 import { readPhoto } from "@/lib/photo";
 import { audit } from "@/lib/audit";
+import { syncHeadTableRole } from "@/lib/roster-import";
 
 export type SaveState = { error?: string; ok?: string } | undefined;
 
@@ -43,6 +44,7 @@ export async function saveMemberAction(_: SaveState, form: FormData): Promise<Sa
   if (isAdmin) {
     const a = adminFields.safeParse(raw);
     if (!a.success) return { error: a.error.issues[0].message };
+    if (id === user.memberId && a.data.status === "inactive") return { error: "You can't mark your own profile inactive." };
     update.fullName = a.data.fullName;
     update.mobile = a.data.mobile;
     update.categoryId = await upsertCategory(a.data.category);
@@ -56,8 +58,10 @@ export async function saveMemberAction(_: SaveState, form: FormData): Promise<Sa
       if (taken[0]) return { error: "Another login already uses that mobile number." };
       await db.update(schema.users).set({ mobile: a.data.mobile, updatedAt: new Date() }).where(eq(schema.users.id, current.userId));
     }
-    if (current.userId) {
-      await db.update(schema.users).set({ active: a.data.status === "active" }).where(eq(schema.users.id, current.userId));
+    if (current.userId && current.status !== a.data.status) {
+      const active = a.data.status === "active";
+      await db.update(schema.users).set({ active, updatedAt: new Date() }).where(eq(schema.users.id, current.userId));
+      if (!active) await db.delete(schema.sessions).where(eq(schema.sessions.userId, current.userId));
     }
   }
 
@@ -66,6 +70,7 @@ export async function saveMemberAction(_: SaveState, form: FormData): Promise<Sa
   if (photo) Object.assign(update, { photo: photo.buf, photoMime: photo.mime, photoUpdatedAt: new Date() });
 
   await db.update(schema.members).set(update).where(eq(schema.members.id, id));
+  if (isAdmin && (update.chapterRole ?? null) !== (current.chapterRole ?? null)) await syncHeadTableRole(id, update.chapterRole ?? null);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { photo: _p, ...logged } = update;
   await audit(user.id, "member_updated", "member", id, { fields: Object.keys(logged), photo: !!photo });

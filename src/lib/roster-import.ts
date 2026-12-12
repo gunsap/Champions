@@ -95,14 +95,14 @@ async function nextCode() {
   return max + 1;
 }
 
-export type ImportResult = { created: number; updated: number; logins: number; skipped: { name: string; reason: string }[]; memberIds: Record<string, number> };
+export type ImportResult = { created: number; updated: number; logins: number; loginsWaiting: number; skipped: { name: string; reason: string }[]; memberIds: Record<string, number> };
 
 /** Writes rows. Rows with blocking issues (no name) are skipped; other issues are stored as review notes. */
 export async function commitRows(rows: ImportRow[], initialPassword: string, opts: { roles?: Record<string, "admin" | "leadership" | "member"> } = {}): Promise<ImportResult> {
-  if (!initialPassword || initialPassword.length < 6) throw new Error("INITIAL_PASSWORD is not set on the server.");
+  // Without a starting password members are still saved; their logins are created later from Users and logins.
+  const hash = initialPassword && initialPassword.length >= 6 ? await bcrypt.hash(initialPassword, 12) : null;
   const checked = await checkRows(rows);
-  const hash = await bcrypt.hash(initialPassword, 12);
-  const res: ImportResult = { created: 0, updated: 0, logins: 0, skipped: [], memberIds: {} };
+  const res: ImportResult = { created: 0, updated: 0, logins: 0, loginsWaiting: 0, skipped: [], memberIds: {} };
   let code = await nextCode();
   for (const r of checked) {
     if (!r.fullName) { res.skipped.push({ name: "(no name)", reason: "Name missing" }); continue; }
@@ -114,8 +114,12 @@ export async function commitRows(rows: ImportRow[], initialPassword: string, opt
     };
     let memberId: number;
     if (r.action === "update" && r.existingId) {
-      await db.update(schema.members).set(values).where(eq(schema.members.id, r.existingId));
+      // A blank cell keeps what the member record already has (re-importing a short list must not wipe
+      // head table roles, emails or review notes).
+      const changes = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== "")) as Partial<typeof values>;
+      await db.update(schema.members).set({ ...changes, updatedAt: new Date() }).where(eq(schema.members.id, r.existingId));
       memberId = r.existingId; res.updated++;
+      if (r.chapterRole) await syncHeadTableRole(memberId, r.chapterRole);
     } else {
       const memberCode = r.memberCode || `CNC-${String(code++).padStart(3, "0")}`;
       memberId = (await db.insert(schema.members).values({ ...values, memberCode }).returning({ id: schema.members.id }))[0].id;
@@ -130,7 +134,9 @@ export async function commitRows(rows: ImportRow[], initialPassword: string, opt
       if (taken[0] && !linked[0]) {
         // a login created before its member record (the first admin): link it
         await db.update(schema.members).set({ userId: taken[0].id }).where(eq(schema.members.id, memberId));
-      } else if (!taken[0]) {
+      } else if (!taken[0] && !hash) {
+        res.loginsWaiting++;
+      } else if (!taken[0] && hash) {
         const role = opts.roles?.[r.mobile] ?? (r.chapterRole ? "leadership" : "member");
         const [u] = await db.insert(schema.users).values({ mobile: r.mobile, passwordHash: hash, role, mustChangePassword: true }).returning({ id: schema.users.id });
         await db.update(schema.members).set({ userId: u.id }).where(eq(schema.members.id, memberId));
@@ -146,4 +152,14 @@ export async function commitRows(rows: ImportRow[], initialPassword: string, opt
 export async function membersByIds(ids: number[]) {
   if (!ids.length) return [];
   return db.select({ id: schema.members.id, fullName: schema.members.fullName }).from(schema.members).where(inArray(schema.members.id, ids));
+}
+
+/** Keeps the login's role in step with the member's head table role. The admin role is never changed here. */
+export async function syncHeadTableRole(memberId: number, chapterRole: string | null) {
+  const [m] = await db.select({ userId: schema.members.userId }).from(schema.members).where(eq(schema.members.id, memberId)).limit(1);
+  if (!m?.userId) return;
+  const [u] = await db.select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, m.userId)).limit(1);
+  if (!u || u.role === "admin") return;
+  const role = chapterRole ? "leadership" : "member";
+  if (u.role !== role) await db.update(schema.users).set({ role, updatedAt: new Date() }).where(eq(schema.users.id, m.userId));
 }

@@ -47,6 +47,14 @@ Mobile-first web app (installable PWA) for BNI Chennai North Champions: member d
 - **Success stories** (`/stories`): feed of referrals that became business; a won lead offers "Share as success story" with everything prefilled.
 - **Monthly recognition** (`/recognition`): Most Helpful, Most One-to-Ones, Most Successful Referrals, Highest Follow-Up Discipline, Most Active Give/Ask Contributor. Ties share an award; nobody wins with zero.
 
+## Admin fixes and dues
+
+- **Password reset and new logins** give the admin a one-time password (copy or send on WhatsApp). It no longer depends on the `INITIAL_PASSWORD` setting, unlocks a locked login and signs the member out; the member sets their own password at the next sign-in. Every admin action on Users and logins now confirms or explains why it could not run. Locked logins show an Unlock button. The same login controls are on each member's admin page.
+- Re-importing a roster no longer blanks fields (head table role, email, review notes) that the file leaves empty. Importing without a starting password saves the members and leaves their logins to Users and logins.
+- Setting or clearing a member's head table role updates their login role (the admin role is never changed). Marking a member inactive signs them out; saving a profile no longer re-enables a login the admin disabled.
+- Spreadsheets up to 4 MB can be imported (server actions were capped at 1 MB).
+- **Dues** (`/dues`): the treasurer (head table member whose role is Treasurer) and the admin raise the quarterly meeting fee (default ₹7,000) for all active members, add membership renewals, record full or part payments (UPI, bank, cash, cheque, reference), undo or waive, and send WhatsApp reminders. Pending (overdue first), by member, and paid views, plus totals and this quarter's collection. President and Vice President can view. Every member sees their own dues on My Business (`/dues/mine`) and on Home when something is pending, and gets an in-app notification when a due is raised.
+
 ## Run locally
 ```bash
 cp .env.example .env.local      # fill in DATABASE_URL, INITIAL_PASSWORD, ADMIN_MOBILE

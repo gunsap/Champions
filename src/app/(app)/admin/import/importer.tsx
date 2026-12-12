@@ -37,6 +37,7 @@ export function Importer() {
     <div className="card space-y-3 p-5">
       <h2 className="font-display text-xl font-extrabold">Import finished</h2>
       <p>{plural(result.created, "member")} added, {result.updated} updated, {plural(result.logins, "login")} created.</p>
+      {result.loginsWaiting > 0 && <p className="text-sm text-warn">{plural(result.loginsWaiting, "member")} still need a login because the starting password is not set on the server. Create them from Users and logins.</p>}
       {result.skipped.length > 0 && <p className="text-sm text-brand">{result.skipped.length} rows skipped: {result.skipped.map((s) => s.reason).join(", ")}</p>}
       <div className="flex gap-2"><Link href="/admin/photos" className="btn btn-primary">Map photos next</Link><Link href="/admin" className="btn btn-soft">Admin</Link></div>
     </div>

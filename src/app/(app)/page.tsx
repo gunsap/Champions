@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireUser, canManageDues } from "@/lib/auth";
+import { listDues, summarise, myOpenDues } from "@/lib/dues";
 import { db, schema } from "@/db";
 import { getMember, completeness } from "@/lib/members";
 import { Avatar } from "@/components/avatar";
@@ -13,7 +14,7 @@ import { upcoming, awaitingMe, needsWrapUp } from "@/lib/one-to-ones";
 import { MeetingCard } from "@/components/meeting-card";
 import { myFollowUps, myLeads } from "@/lib/leads";
 import { LeadCard } from "@/components/lead-card";
-import { istDay, fmtDayLabel } from "@/lib/time";
+import { istDay, fmtDayLabel, inr } from "@/lib/time";
 import { activeAnnouncements } from "@/lib/chapter";
 import { engagementScores } from "@/lib/analytics";
 
@@ -38,6 +39,8 @@ export default async function Home() {
   const nextMeeting = meetNext.find((x) => x.startsAt.getTime() > Date.now());
   const [fuItems, recentLeads] = me ? await Promise.all([myFollowUps(me.id), myLeads(me.id)]) : [[], []];
   const todayStr = istDay(new Date());
+  const duesSummary = canManageDues(user) ? summarise(await listDues()) : null;
+  const myDues = me ? await myOpenDues(me.id) : null;
   const dueNow = fuItems.filter((i) => i.due <= todayStr);
   const [chapter] = await db.select({
     gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
@@ -63,6 +66,23 @@ export default async function Home() {
         </div>
         {me && <div className="text-right"><div className="font-display text-xl font-extrabold">{score}%</div><div className="text-[10.5px] text-white/70">Profile</div></div>}
       </section>
+
+      {duesSummary && (
+        <Link href="/dues" className="card flex items-center gap-3 p-3.5">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon name="rupee" size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Dues: {inr(duesSummary.outstanding)} pending</span>
+            <span className="block text-xs text-mute">{duesSummary.overdueMembers} overdue · {duesSummary.quarterMembers ? `${duesSummary.quarter.label} fee ${duesSummary.quarterPaidMembers}/${duesSummary.quarterMembers} paid` : `${duesSummary.quarter.label} fee not raised yet`}</span></span>
+          <Icon name="chev" size={18} className="text-mute" />
+        </Link>
+      )}
+      {!duesSummary && myDues && myDues.total > 0 && (
+        <Link href="/dues/mine" className="card flex items-center gap-3 p-3.5">
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-warn-soft text-warn"><Icon name="rupee" size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{inr(myDues.total)} dues pending</span>
+            <span className="block text-xs text-mute">{myDues.open.map((d) => (d.kind === "meeting_fee" ? `Meeting fee ${d.label}` : "Renewal")).join(", ")}</span></span>
+          <Icon name="chev" size={18} className="text-mute" />
+        </Link>
+      )}
 
       {me && score < 100 && (
         <Link href="/business/profile" className="card flex items-center gap-3 p-4">

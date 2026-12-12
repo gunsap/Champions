@@ -368,3 +368,29 @@ export const successStories = pgTable("success_stories", {
   createdByMemberId: integer("created_by_member_id").references(() => members.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("stories_date_idx").on(t.storyDate), uniqueIndex("stories_lead_idx").on(t.leadId)]);
+
+/* ---------- Dues: membership renewals and the quarterly meeting fee ---------- */
+
+export const dueKindEnum = pgEnum("due_kind", ["meeting_fee", "renewal"]);
+
+/** One charge a member owes the chapter. Paid when paid_amount reaches amount. Amounts are whole rupees. */
+export const dues = pgTable("dues", {
+  id: serial("id").primaryKey(),
+  memberId: integer("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  kind: dueKindEnum("kind").notNull(),
+  period: text("period").notNull(), // meeting fee: quarter start "2026-10"; renewal: due date "2027-03-31"
+  label: text("label").notNull(), // "Oct–Dec 2026" or "Membership renewal"
+  amount: integer("amount").notNull(),
+  dueDate: date("due_date").notNull(),
+  paidAmount: integer("paid_amount").notNull().default(0),
+  paidOn: date("paid_on"),
+  paymentMode: text("payment_mode"),
+  reference: text("reference"),
+  notes: text("notes"),
+  createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("dues_member_kind_period_idx").on(t.memberId, t.kind, t.period),
+  index("dues_due_idx").on(t.dueDate),
+]);
