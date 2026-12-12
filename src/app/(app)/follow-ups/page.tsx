@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth";
 import { myFollowUps, type FollowItem } from "@/lib/leads";
 import { completeFollowUpAction, completeMeetingFollowUpAction } from "@/app/actions/leads";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getGive, getAsk, INDUSTRIES, DESIGNATIONS, COMPANY_TYPES, ASSISTANCE, MAX_ACTIVE, slotCounts } from "@/lib/gives-asks";

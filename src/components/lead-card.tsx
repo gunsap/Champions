@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { LeadRow } from "@/lib/leads";
 import { leadCode } from "@/lib/leads";
 import { inr, istDay } from "@/lib/time";

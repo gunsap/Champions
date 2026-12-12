@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, isLeadership, canManageDues } from "@/lib/auth";
 import { myOpenDues } from "@/lib/dues";
 import { inr } from "@/lib/time";

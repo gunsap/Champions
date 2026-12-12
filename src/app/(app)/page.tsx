@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireUser, canManageDues } from "@/lib/auth";
 import { listDues, summarise, myOpenDues } from "@/lib/dues";
@@ -20,38 +20,44 @@ import { engagementScores } from "@/lib/analytics";
 
 export default async function Home() {
   const user = await requireUser();
-  const me = user.memberId ? await getMember(user.memberId) : null;
   const m = schema.members;
-  const [stats] = await db.select({
-    members: sql<number>`count(*) filter (where ${m.status} = 'active')::int`,
-    categories: sql<number>`count(distinct ${m.categoryId}) filter (where ${m.status} = 'active')::int`,
-  }).from(m);
-  const headTable = await db.select({ id: m.id, fullName: m.fullName, role: m.chapterRole, v: m.photoUpdatedAt })
-    .from(m).where(and(isNotNull(m.chapterRole), eq(m.status, "active")));
+  const wm = schema.weeklyMeetings;
+  const todayStr = istDay(new Date());
+  const id = user.memberId;
+  // Every query below is independent, so they all go to the database at once
+  // instead of one after another (each round trip adds delay on a phone).
+  const [me, [stats], headTable, t, [chapter], anns, nextChapter, duesSummary, myDues, meetNext, meetAsk, meetWrap, fuItems, recentLeads, eng] = await Promise.all([
+    id ? getMember(id) : Promise.resolve(null),
+    db.select({
+      members: sql<number>`count(*) filter (where ${m.status} = 'active')::int`,
+      categories: sql<number>`count(distinct ${m.categoryId}) filter (where ${m.status} = 'active')::int`,
+    }).from(m),
+    db.select({ id: m.id, fullName: m.fullName, role: m.chapterRole, v: m.photoUpdatedAt })
+      .from(m).where(and(isNotNull(m.chapterRole), eq(m.status, "active"))),
+    getThresholds(),
+    db.select({
+      gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
+      asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
+    }).from(sql`(select 1) as one`),
+    activeAnnouncements(3),
+    db.select().from(wm).where(sql`${wm.meetingDate} >= ${todayStr}`).orderBy(wm.meetingDate).limit(1).then((x) => x[0]),
+    canManageDues(user) ? listDues().then(summarise) : Promise.resolve(null),
+    id ? myOpenDues(id) : Promise.resolve(null),
+    id ? upcoming(id) : Promise.resolve([]),
+    id ? awaitingMe(id) : Promise.resolve([]),
+    id ? needsWrapUp(id) : Promise.resolve([]),
+    id ? myFollowUps(id) : Promise.resolve([]),
+    id ? myLeads(id) : Promise.resolve([]),
+    id ? engagementScores(id).then((x) => x[0]) : Promise.resolve(undefined),
+  ]);
   const order = ["President", "Vice President", "Treasurer"];
   headTable.sort((a, b) => order.indexOf(a.role ?? "") - order.indexOf(b.role ?? ""));
   const score = me ? completeness(me) : 0;
-  const t = await getThresholds();
   const [mine, pending, unseen, slots] = me
     ? await Promise.all([myMatches(me.id, "all", t.potential), pendingIncoming(me.id), unseenMatchCount(me.id, t.potential), slotCounts(me.id)])
     : [[], 0, 0, null];
-  const [meetNext, meetAsk, meetWrap] = me ? await Promise.all([upcoming(me.id), awaitingMe(me.id), needsWrapUp(me.id)]) : [[], [], []];
   const nextMeeting = meetNext.find((x) => x.startsAt.getTime() > Date.now());
-  const [fuItems, recentLeads] = me ? await Promise.all([myFollowUps(me.id), myLeads(me.id)]) : [[], []];
-  const todayStr = istDay(new Date());
-  const duesSummary = canManageDues(user) ? summarise(await listDues()) : null;
-  const myDues = me ? await myOpenDues(me.id) : null;
   const dueNow = fuItems.filter((i) => i.due <= todayStr);
-  const [chapter] = await db.select({
-    gives: sql<number>`(select count(*) from gives g join members x on x.id = g.member_id where g.active and x.status = 'active')::int`,
-    asks: sql<number>`(select count(*) from asks a join members x on x.id = a.member_id where a.active and x.status = 'active')::int`,
-  }).from(sql`(select 1) as one`);
-  const wm = schema.weeklyMeetings;
-  const [anns, eng, nextChapter] = await Promise.all([
-    activeAnnouncements(3),
-    me ? engagementScores(me.id).then((x) => x[0]) : Promise.resolve(undefined),
-    db.select().from(wm).where(sql`${wm.meetingDate} >= ${todayStr}`).orderBy(wm.meetingDate).limit(1).then((x) => x[0]),
-  ]);
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 

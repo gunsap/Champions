@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth";
 import { myOpenDues, fmtDate } from "@/lib/dues";
 import { inr } from "@/lib/time";

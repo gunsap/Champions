@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc } from "drizzle-orm";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { db, schema } from "@/db";

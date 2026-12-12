@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { engagementScores } from "@/lib/analytics";
 import { Avatar } from "@/components/avatar";

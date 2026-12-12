@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { MatchItem } from "@/lib/match-queries";
 import type { Thresholds } from "@/lib/match-core";
 import { setMatchStatusAction } from "@/app/actions/matches";

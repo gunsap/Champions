@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Period } from "@/lib/analytics";
 
 const KEYS: [string, string][] = [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"], ["fy", "FY"], ["all", "All"]];

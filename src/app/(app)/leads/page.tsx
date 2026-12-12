@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { listLeads, pipelineStats, STAGES, STAGE_SHORT } from "@/lib/leads";
 import { inr } from "@/lib/time";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, isLeadership } from "@/lib/auth";
 import { myMatches, chapterMatches, closedMatches, pendingIncoming } from "@/lib/match-queries";
 import { slotCounts } from "@/lib/gives-asks";
