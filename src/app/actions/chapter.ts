@@ -110,7 +110,13 @@ export async function announceAction(_: ChapterState, form: FormData): Promise<C
   if (notifyAll) {
     const m = schema.members;
     const everyone = await db.select({ id: m.id }).from(m).where(and(eq(m.status, "active"), isNotNull(m.userId)));
-    for (const x of everyone) { await notify(x.id, "announcement", values.title, values.body?.slice(0, 160) ?? null, "/announcements"); sent++; }
+    // One insert for everybody, instead of one round trip per member.
+    if (everyone.length) {
+      await db.insert(schema.notifications).values(everyone.map((x) => ({
+        memberId: x.id, kind: "announcement", title: values.title, body: values.body?.slice(0, 160) ?? null, link: "/announcements",
+      })));
+    }
+    sent = everyone.length;
   }
   await audit(user.id, "announcement_posted", "announcement", row.id, { notified: sent });
   revalidatePath("/", "layout");
