@@ -14,7 +14,7 @@ export function RegisterSW() {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.getRegistrations()
-        .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}).then(() => r.unregister()))))
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
         .catch(() => {});
     }
     if ("caches" in window) {
