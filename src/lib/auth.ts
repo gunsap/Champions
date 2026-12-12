@@ -21,6 +21,7 @@ export type CurrentUser = {
   mustChangePassword: boolean;
   memberId: number | null;
   fullName: string;
+  chapterRole: string | null;
 };
 
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -77,6 +78,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
       active: schema.users.active,
       memberId: schema.members.id,
       fullName: schema.members.fullName,
+      chapterRole: schema.members.chapterRole,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
@@ -92,6 +94,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     mustChangePassword: r.mustChangePassword,
     memberId: r.memberId ?? null,
     fullName: r.fullName ?? r.mobile,
+    chapterRole: r.chapterRole ?? null,
   };
 });
 
@@ -110,6 +113,21 @@ export async function requireRole(...roles: Role[]) {
 }
 
 export const isLeadership = (u: CurrentUser) => u.role === "admin" || u.role === "leadership";
+
+/** The treasurer (head table member whose chapter role is Treasurer) and the admin manage dues. */
+export const isTreasurer = (u: CurrentUser) => u.role === "leadership" && /treasurer/i.test(u.chapterRole ?? "");
+export const canManageDues = (u: CurrentUser) => u.role === "admin" || isTreasurer(u);
+
+/**
+ * A one-time password the admin reads out or sends to the member, e.g. "Kmrt-4829".
+ * No look-alike characters (0/O, 1/l/I). The member must replace it at the next sign-in.
+ */
+export function tempPassword() {
+  const letters = "abcdefghjkmnpqrstuvwxyz", digits = "23456789";
+  const pick = (set: string, n: number) => Array.from(randomBytes(n), (b) => set[b % set.length]).join("");
+  const word = pick(letters, 4);
+  return word[0].toUpperCase() + word.slice(1) + "-" + pick(digits, 4);
+}
 
 export async function verifyLogin(mobileInput: string, password: string) {
   const mobile = normaliseMobile(mobileInput);

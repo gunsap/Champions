@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireUser, isLeadership } from "@/lib/auth";
+import { requireUser, isLeadership, canManageDues } from "@/lib/auth";
+import { myOpenDues } from "@/lib/dues";
+import { inr } from "@/lib/time";
 import { logoutAction } from "@/app/actions/auth";
 import { Icon, type IconName } from "@/components/icons";
 import { slotCounts } from "@/lib/gives-asks";
@@ -21,6 +23,7 @@ export default async function Business() {
   const lead = isLeadership(user);
   const slots = user.memberId ? await slotCounts(user.memberId) : null;
   const fus = user.memberId ? await followUpCounts(user.memberId) : null;
+  const dues = user.memberId ? await myOpenDues(user.memberId) : null;
   return (
     <div className="space-y-3">
       <h1 className="font-display text-[26px] font-extrabold">My Business</h1>
@@ -32,11 +35,13 @@ export default async function Business() {
         {user.memberId && <Row href="/matches/requests" icon="link" title="Connection requests" sub="“I can help” offers and introduction requests" />}
         {user.memberId && <Row href="/leads" icon="brief" title="My leads" sub="Pipeline from referral to customer" />}
         {user.memberId && <Row href="/follow-ups" icon="cal" title="My follow-ups" sub={fus ? `${fus.overdue} overdue · ${fus.today} today` : ""} />}
+        {user.memberId && <Row href="/dues/mine" icon="rupee" title="My dues" sub={dues?.total ? `${inr(dues.total)} pending` : "Meeting fee and renewal: all paid"} />}
         {user.memberId && <Row href="/one-to-one?tab=history" icon="cal" title="My one-to-one history" sub="Past meetings and their outcomes" />}
       </section>
       <section className="card divide-y divide-line">
         <div className="px-3.5 pt-3 text-xs font-bold text-navy">Chapter</div>
         {user.memberId && <Row href="/dashboard" icon="chart" title="My dashboard" sub="Your activity, pipeline and engagement score" />}
+        {lead && <Row href="/dues" icon="rupee" title={canManageDues(user) ? "Dues and payments" : "Chapter dues"} sub={canManageDues(user) ? "Pending renewals, quarterly fee, record payments" : "Who has paid the quarterly fee and renewals"} />}
         {lead && <Row href="/dashboard/chapter" icon="chart" title="Chapter dashboard" sub="Chapter totals, funnel and member leaderboard" />}
         <Row href="/meetings" icon="users" title="Weekly meetings" sub="Agenda, attendance, visitors and weekly summary" />
         <Row href="/stories" icon="star" title="Success stories" sub="Referrals that became business" />
