@@ -4,17 +4,23 @@ import { useEffect } from "react";
 /** How long the app can sit in the background before it reloads on return. */
 const STALE_MS = 10 * 60 * 1000;
 
+/**
+ * Keeps the installed (home-screen) app fresh.
+ * - Removes any service worker left from older versions, and its caches. The app no
+ *   longer uses one: on iPhone it made the home-screen app hang.
+ * - After a long break in the background, reloads so the app never runs stale code.
+ */
 export function RegisterSW() {
   useEffect(() => {
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
-        .then((r) => r.update())
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}).then(() => r.unregister()))))
         .catch(() => {});
     }
+    if ("caches" in window) {
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+    }
 
-    // iPhone keeps an installed web app frozen in memory for hours. When it comes back,
-    // its page can point at code from an older release or hold dead network requests,
-    // and taps then do nothing. After a long break, start fresh with a full reload.
     let hiddenAt = document.visibilityState === "hidden" ? Date.now() : 0;
     const onVisibility = () => {
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
