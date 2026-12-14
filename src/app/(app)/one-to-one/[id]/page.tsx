@@ -21,7 +21,7 @@ const FLAGS: [keyof Awaited<ReturnType<typeof outcomesFor>>[number], string][] =
   ["opportunityIdentified", "Business opportunity identified"], ["followUpRequired", "Follow-up required"], ["noOpportunity", "No immediate opportunity"],
 ];
 
-export default async function MeetingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ existing?: string; saved?: string; clash?: string }> }) {
+export default async function MeetingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ existing?: string; saved?: string; clash?: string; err?: string }> }) {
   const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -59,6 +59,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
       <Link href="/one-to-one" className="inline-flex items-center gap-1 text-sm font-semibold text-mute"><Icon name="back" size={18} />One-to-One</Link>
       {clash && <ClashNotice clash={clash} href={`/one-to-one/${id}`} />}
       {sp.existing && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">You already have an open one-to-one with {other.name}. Here it is.</p>}
+      {sp.err && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">{sp.err === "late" ? "This time passed more than a day ago, so it can't be accepted. Suggest a new time instead." : "This invitation has already been answered or changed. Here is where it stands now."}</p>}
       {sp.saved && <p className="rounded-xl bg-good-soft p-3 text-sm font-semibold text-good">Outcome saved.</p>}
 
       <section className="card overflow-hidden">
@@ -93,12 +94,15 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
       {party && open && (
         <section className="card space-y-2 p-4">
           {mayAnswer && (
-            m.startsAt.getTime() < now
+            m.startsAt.getTime() < now - 24 * 3600000
               ? <p className="text-sm text-warn">This time has passed. Suggest a new one.</p>
-              : <div className="grid grid-cols-2 gap-2">
-                  <form action={declineMeetingAction}><input type="hidden" name="id" value={id} /><button className="btn btn-soft w-full">Decline</button></form>
-                  <form action={acceptMeetingAction}><input type="hidden" name="id" value={id} /><button className="btn btn-primary w-full"><Icon name="check" size={16} />Accept</button></form>
-                </div>
+              : <>
+                  {m.startsAt.getTime() < now && <p className="text-sm text-warn">This time has already started. Accept if you met or are meeting now, or suggest another time.</p>}
+                  <div className="grid grid-cols-2 gap-2">
+                    <form action={declineMeetingAction}><input type="hidden" name="id" value={id} /><button className="btn btn-soft w-full">Decline</button></form>
+                    <form action={acceptMeetingAction}><input type="hidden" name="id" value={id} /><button className="btn btn-primary w-full"><Icon name="check" size={16} />Accept</button></form>
+                  </div>
+                </>
           )}
           {waitingOnThem && <p className="text-sm text-mute">Waiting for {other.name.split(" ")[0]} to reply.</p>}
           {s === "confirmed" && (

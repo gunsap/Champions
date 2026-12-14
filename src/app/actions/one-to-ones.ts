@@ -19,6 +19,7 @@ async function clashInfo(viewer: number, members: number[], startsAt: Date, dura
   return { title: `${fmtWhen(startsAt)} is already booked`, lines: [...new Set(lines)], slots };
 }
 
+const ACCEPT_GRACE_MS = 24 * 3600000;
 export type ClashInfo = { title: string; lines: string[]; slots: { date: string; time: string; label: string }[] };
 export type O2OState = { error?: string; fieldErrors?: Record<string, string>; clash?: ClashInfo } | undefined;
 const o = schema.oneToOnes, mt = schema.matches;
@@ -93,15 +94,19 @@ export async function requestMeetingAction(_: O2OState, form: FormData): Promise
 }
 
 /* ---------- answer: accept / decline ---------- */
+/** A request can still be accepted until a day after its start, so a late reply (or a meeting that happened anyway) isn't lost. */
+function canStillAccept(startsAt: Date) {
+  return startsAt.getTime() > Date.now() - ACCEPT_GRACE_MS;
+}
 async function answer(form: FormData, accept: boolean) {
   const user = await requireUser();
   const id = Number(form.get("id"));
   const party = await loadParty(id, user.memberId);
-  if (!party) return;
+  if (!party) redirect("/one-to-one");
   const { m, other } = party;
   const mayAnswer = (m.status === "requested" && m.inviteeId === user.memberId) || (m.status === "proposed" && m.proposedById !== user.memberId);
-  if (!mayAnswer) return;
-  if (accept && m.startsAt.getTime() < Date.now()) return; // stale time: propose a new one instead
+  if (!mayAnswer) redirect(`/one-to-one/${id}?err=answered`);
+  if (accept && !canStillAccept(m.startsAt)) redirect(`/one-to-one/${id}?err=late`);
   if (accept && (await findClashes([m.requesterId, m.inviteeId], m.startsAt, m.durationMin, id, ["confirmed"])).length) redirect(`/one-to-one/${id}?clash=1`);
   await db.update(o).set({ status: accept ? "confirmed" : "declined", updatedAt: new Date(), reminderSentAt: null }).where(eq(o.id, id));
   if (accept) await advanceMatch(m.matchId, "one_to_one_scheduled");
